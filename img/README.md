@@ -95,4 +95,15 @@
 - [truncated-bptt.svg](https://github.com/d2l-ai/d2l-zh/blob/e6b18ccea71451a55fcd861d7b96fddf2587b09a/img/truncated-bptt.svg)
 - [vgg.svg](https://github.com/d2l-ai/d2l-zh/blob/e6b18ccea71451a55fcd861d7b96fddf2587b09a/img/vgg.svg)
 
-风格迁移练习的两张 PNG 为本项目生成的几何山景和周期纹理，可直接运行示例或换成自己有权使用的图片。
+## 风格迁移与卷积示例
+
+以下文件取自《动手学深度学习》中文项目，链接固定到所对照的教材版本。教材的作者与上游许可见[来源与署名](../ATTRIBUTION.md)。其中的绘画和出版插画保留原作者权利；这里记录的是素材来源，对这些第三方作品的独立再分发授权尚未核实。
+
+| 本地文件 | 内容及署名信息 | 教材文件 |
+| --- | --- | --- |
+| [rainier.jpg](rainier.jpg) | 教材作者拍摄的雷尼尔山风景照，作为内容图。 | [原图](https://github.com/d2l-ai/d2l-zh/blob/e6b18ccea71451a55fcd861d7b96fddf2587b09a/img/rainier.jpg) |
+| [autumn-oak.jpg](autumn-oak.jpg) | 秋橡树油画，作为风格图。教材章节未注明画作者。 | [原图](https://github.com/d2l-ai/d2l-zh/blob/e6b18ccea71451a55fcd861d7b96fddf2587b09a/img/autumn-oak.jpg) |
+| [style-transfer.svg](style-transfer.svg) | 教材配图，展示内容图、风格图与合成结果。 | [原图](https://github.com/d2l-ai/d2l-zh/blob/e6b18ccea71451a55fcd861d7b96fddf2587b09a/img/style-transfer.svg) |
+| [neural-style.svg](neural-style.svg) | 教材配图，展示特征提取、损失计算与梯度传播。 | [原图](https://github.com/d2l-ai/d2l-zh/blob/e6b18ccea71451a55fcd861d7b96fddf2587b09a/img/neural-style.svg) |
+| [where-wally-walker-books.jpg](where-wally-walker-books.jpg) | 《Where’s Wally?》插画，原作 Martin Handford，教材用来说明目标定位。 | [原图](https://github.com/d2l-ai/d2l-zh/blob/e6b18ccea71451a55fcd861d7b96fddf2587b09a/img/where-wally-walker-books.jpg) |
+| [waldo-mask.jpg](waldo-mask.jpg) | 教材在沃尔多场景上标出局部区域，用来说明滑动窗口。 | [原图](https://github.com/d2l-ai/d2l-zh/blob/e6b18ccea71451a55fcd861d7b96fddf2587b09a/img/waldo-mask.jpg) |

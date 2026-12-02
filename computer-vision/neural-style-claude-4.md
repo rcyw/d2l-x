@@ -14,7 +14,9 @@
 - **风格图像**：提供艺术风格和纹理特征
 - **合成图像**：最终的艺术作品
 
-[查看教材插图：输入内容图像和风格图像，输出风格迁移后的合成图像](https://zh.d2l.ai/chapter_computer-vision/neural-style.html)
+![输入内容图像和风格图像，输出风格迁移后的合成图像](../img/style-transfer.svg)
+
+图源：[《动手学深度学习》教材配图](https://github.com/d2l-ai/d2l-zh/blob/e6b18ccea71451a55fcd861d7b96fddf2587b09a/img/style-transfer.svg)。
 
 教材插图展示了一个典型的例子：将雷尼尔山的风景照（内容图像）与秋天橡树油画（风格图像）结合，生成具有油画风格的风景作品。
 
@@ -26,7 +28,9 @@
 
 > 就像一个画家临摹名画一样，AI 首先要"看懂"原画的内容结构，然后学习目标风格的笔触特征，最后将两者巧妙结合。
 
-[查看教材插图：基于卷积神经网络的风格迁移。实线箭头和虚线箭头分别表示前向传播和反向传播](https://zh.d2l.ai/chapter_computer-vision/neural-style.html)
+![基于卷积神经网络的风格迁移。实线箭头和虚线箭头分别表示前向传播和反向传播](../img/neural-style.svg)
+
+图源：[《动手学深度学习》教材配图](https://github.com/d2l-ai/d2l-zh/blob/e6b18ccea71451a55fcd861d7b96fddf2587b09a/img/neural-style.svg)。
 
 **第一步：特征提取**
 
@@ -80,14 +84,14 @@ from x.computer_vision.computer_vision import *
 # 设置图像显示尺寸
 set_figsize()
 
-# 读取内容图像（合成山景）
-content_img = Image.open('../img/style-content.png')
+# 读取内容图像（雷尼尔山风景照）
+content_img = Image.open('../img/rainier.jpg')
 plt.imshow(content_img);
 ```
 
 ```python
-# 读取风格图像（彩色纹理）
-style_img = Image.open('../img/style-texture.png')
+# 读取风格图像（秋天橡树油画）
+style_img = Image.open('../img/autumn-oak.jpg')
 plt.imshow(style_img);
 ```
 

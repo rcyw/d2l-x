@@ -94,7 +94,9 @@ $$\text{参数量} = \text{输入维度} \times \text{输出维度} = 10^6 \time
 
 想象一下经典的儿童游戏"沃尔多在哪里"：
 
-[查看教材中的沃尔多游戏示例图](https://zh.d2l.ai/chapter_convolutional-neural-networks/why-conv.html#img-waldo)
+![沃尔多游戏示例图](../img/where-wally-walker-books.jpg)
+
+图源：[《动手学深度学习》教材配图](https://github.com/d2l-ai/d2l-zh/blob/e6b18ccea71451a55fcd861d7b96fddf2587b09a/img/where-wally-walker-books.jpg)。
 
 这个游戏包含了充满活动的混乱场景，主角沃尔多隐藏在其中的某个位置。尽管场景复杂，但沃尔多的特征（红白条纹衫、眼镜等）不会因为他所处位置的不同而改变。
 
@@ -424,7 +426,9 @@ $$[\mathbf{H}]_{i,j} = u + \sum_{a=-\Delta}^{\Delta} \sum_{b=-\Delta}^{\Delta} [
 3. **计算匹配度**：在每个位置计算卷积值
 4. **生成概率图**：得到一个"沃尔多存在概率图"
 
-[查看教材中的滑动窗口示意图](https://zh.d2l.ai/chapter_convolutional-neural-networks/why-conv.html#fig-waldo-mask)
+![发现沃尔多](../img/waldo-mask.jpg)
+
+图源：[《动手学深度学习》教材配图](https://github.com/d2l-ai/d2l-zh/blob/e6b18ccea71451a55fcd861d7b96fddf2587b09a/img/waldo-mask.jpg)。
 
 ### 🎯 模板匹配的本质
 
