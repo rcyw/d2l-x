@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Transformer vs MoE — Token Routing Animator</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  html, body { height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: #020617;
+  }
+  #scene { display: block; width: 100%; height: 100%; }
+  .btn {
+    padding: 0.4rem 0.9rem;
+    border-radius: 0.5rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    border: 1px solid #334155;
+    background: #0f172a;
+    color: #cbd5e1;
+    cursor: pointer;
+    transition: border-color .15s, color .15s, background .15s;
+  }
+  .btn:hover:not(:disabled) { border-color: #818cf8; color: #e0e7ff; }
+  .btn:disabled { opacity: 0.35; cursor: default; }
+  .btn.primary { background: #4f46e5; border-color: #4f46e5; color: #fff; }
+  .btn.primary:hover:not(:disabled) { background: #4338ca; color: #fff; }
+  .dot {
+    width: 10px; height: 10px; border-radius: 9999px;
+    background: #334155; cursor: pointer; transition: background .15s, transform .15s;
+  }
+  .dot:hover { background: #64748b; }
+  .dot.active { background: #818cf8; transform: scale(1.25); }
+  .meter-track { height: 10px; border-radius: 9999px; background: #1e293b; overflow: hidden; }
+  .meter-fill { height: 100%; border-radius: 9999px; transition: width .3s ease; }
+  .toggle {
+    position: relative; width: 44px; height: 24px; border-radius: 9999px;
+    background: #334155; cursor: pointer; transition: background .2s; flex: none;
+  }
+  .toggle::after {
+    content: ""; position: absolute; top: 3px; left: 3px;
+    width: 18px; height: 18px; border-radius: 9999px; background: #e2e8f0;
+    transition: left .2s;
+  }
+  .toggle.on { background: #4f46e5; }
+  .toggle.on::after { left: 23px; }
+  .type-btn {
+    display: flex; align-items: center; gap: 0.5rem;
+    padding: 0.35rem 0.7rem; border-radius: 0.5rem; font-size: 0.8rem;
+    border: 1px solid #334155; background: #0f172a; color: #cbd5e1; cursor: pointer;
+  }
+  .type-btn.active { border-color: #818cf8; background: #1e1b4b; color: #e0e7ff; }
+  .swatch { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+</style>
+</head>
+<body class="text-slate-200">
+
+<div class="h-screen flex flex-col">
+  <!-- ===== Top bar ===== -->
+  <header class="flex items-center gap-4 px-5 py-3 border-b border-slate-800 bg-slate-950/80">
+    <div class="min-w-0">
+      <h1 class="text-base font-bold text-slate-100 truncate">Transformer vs MoE</h1>
+      <p class="text-xs text-slate-500 truncate">Token routing animator</p>
+    </div>
+    <div class="flex items-center gap-2 mx-auto">
+      <button id="btn-prev" class="btn" title="Previous step">&larr;</button>
+      <button id="btn-play" class="btn primary" title="Play / pause">&#10074;&#10074;</button>
+      <button id="btn-next" class="btn" title="Next step">&rarr;</button>
+      <button id="btn-reset" class="btn" title="Reset">Reset</button>
+    </div>
+    <div id="dots" class="hidden md:flex items-center gap-2"></div>
+    <span id="step-counter" class="text-xs text-slate-500 font-semibold whitespace-nowrap">1 / 5</span>
+    <a href="index.html" class="text-xs text-indigo-400 hover:underline whitespace-nowrap">&larr; All demos</a>
+  </header>
+
+  <!-- ===== Main ===== -->
+  <main class="flex-1 flex min-h-0">
+    <!-- Scene -->
+    <div class="flex-1 relative min-w-0">
+      <canvas id="scene"></canvas>
+      <!-- floating step caption -->
+      <div class="absolute left-4 bottom-4 max-w-md bg-slate-900/85 border border-slate-800 rounded-xl px-4 py-3 backdrop-blur">
+        <div id="step-title" class="text-sm font-bold text-slate-100"></div>
+        <div id="step-detail" class="text-xs text-slate-400 mt-0.5 leading-snug"></div>
+        <div id="step-hint" class="text-xs text-indigo-300 mt-1.5 leading-snug"></div>
+      </div>
+    </div>
+
+    <!-- Sidebar -->
+    <aside class="w-80 flex-none border-l border-slate-800 bg-slate-950/60 p-4 overflow-y-auto space-y-4">
+
+      <!-- Step 1/2 shared meters -->
+      <div id="panel-params" class="space-y-4">
+        <div>
+          <div class="flex justify-between text-xs mb-1.5">
+            <span class="text-slate-400">Total parameters</span>
+            <span id="m-total-label" class="font-semibold text-slate-200">70B</span>
+          </div>
+          <div class="meter-track"><div id="m-total" class="meter-fill bg-slate-500" style="width:12.5%"></div></div>
+        </div>
+        <div>
+          <div class="flex justify-between text-xs mb-1.5">
+            <span class="text-slate-400">Active per token</span>
+            <span id="m-active-label" class="font-semibold text-slate-200">70B (100%)</span>
+          </div>
+          <div class="meter-track"><div id="m-active" class="meter-fill bg-indigo-500" style="width:100%"></div></div>
+        </div>
+        <div id="panel-experts-live" class="hidden text-xs text-slate-400 bg-slate-900/60 border border-slate-800 rounded-lg px-3 py-2">
+          Experts busy right now: <span id="m-busy" class="font-bold text-indigo-300">2</span> / 8
+        </div>
+        <p class="text-[11px] text-slate-600">Toy numbers for intuition: dense model 70B; MoE with 8 experts of 70B each, top-2 routing.</p>
+      </div>
+
+      <!-- Step 3 controls -->
+      <div id="panel-types" class="hidden space-y-3">
+        <p class="text-xs font-semibold text-slate-400 uppercase tracking-wide">Feed the model</p>
+        <div class="flex flex-wrap gap-2">
+          <button class="type-btn active" data-type="mix"><span class="swatch" style="background:linear-gradient(135deg,#22d3ee,#fbbf24,#a78bfa)"></span>Mix</button>
+          <button class="type-btn" data-type="code"><span class="swatch" style="background:#22d3ee"></span>Code</button>
+          <button class="type-btn" data-type="math"><span class="swatch" style="background:#fbbf24"></span>Math</button>
+          <button class="type-btn" data-type="text"><span class="swatch" style="background:#a78bfa"></span>Prose</button>
+        </div>
+        <p class="text-[11px] text-slate-500 leading-snug">Experts are colored by what they have processed most. Pick a single token type and watch a few experts claim it.</p>
+      </div>
+
+      <!-- Step 4 controls -->
+      <div id="panel-balance" class="hidden space-y-3">
+        <div class="flex items-center justify-between gap-3">
+          <span class="text-xs font-semibold text-slate-300">Load balancing<br/><span class="font-normal text-slate-500">(auxiliary loss)</span></span>
+          <div id="toggle-balance" class="toggle on"></div>
+        </div>
+        <div class="text-xs text-slate-400 bg-slate-900/60 border border-slate-800 rounded-lg px-3 py-2">
+          Tokens dropped: <span id="m-drops" class="font-bold text-red-400">0</span>
+        </div>
+        <p class="text-[11px] text-slate-500 leading-snug">Turn balancing off and the router herds tokens onto its favorite expert. The bar under each expert is its current load.</p>
+      </div>
+
+      <!-- Step 5 scoreboard -->
+      <div id="panel-race" class="hidden space-y-3">
+        <p class="text-xs font-semibold text-slate-400 uppercase tracking-wide">Same sentence, two models</p>
+        <div class="grid grid-cols-2 gap-2 text-center">
+          <div class="bg-slate-900/60 border border-slate-800 rounded-lg p-3">
+            <p class="text-[11px] text-slate-500 mb-1">Dense</p>
+            <p class="text-lg font-bold text-slate-200">70B</p>
+            <p class="text-[11px] text-slate-500">total params</p>
+            <p class="text-sm font-semibold text-indigo-300 mt-2">70B</p>
+            <p class="text-[11px] text-slate-500">active / token</p>
+            <p class="text-sm font-semibold text-slate-200 mt-2"><span id="race-dense">0</span></p>
+            <p class="text-[11px] text-slate-500">tokens done</p>
+          </div>
+          <div class="bg-slate-900/60 border border-indigo-900 rounded-lg p-3">
+            <p class="text-[11px] text-slate-500 mb-1">MoE</p>
+            <p class="text-lg font-bold text-amber-300">560B</p>
+            <p class="text-[11px] text-slate-500">total params</p>
+            <p class="text-sm font-semibold text-indigo-300 mt-2">140B</p>
+            <p class="text-[11px] text-slate-500">active / token</p>
+            <p class="text-sm font-semibold text-slate-200 mt-2"><span id="race-moe">0</span></p>
+            <p class="text-[11px] text-slate-500">tokens done</p>
+          </div>
+        </div>
+        <p class="text-[11px] text-slate-500 leading-snug">Both finish the sentence in the same time — but the MoE model holds 8&times; the knowledge capacity.</p>
+      </div>
+
+      <!-- Legend -->
+      <div class="pt-2 border-t border-slate-800 space-y-1.5">
+        <p class="text-xs font-semibold text-slate-400 uppercase tracking-wide">Token types</p>
+        <div class="flex items-center gap-2 text-xs text-slate-400"><span class="swatch" style="background:#22d3ee"></span>Code</div>
+        <div class="flex items-center gap-2 text-xs text-slate-400"><span class="swatch" style="background:#fbbf24"></span>Math</div>
+        <div class="flex items-center gap-2 text-xs text-slate-400"><span class="swatch" style="background:#a78bfa"></span>Prose</div>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<script>
+"use strict";
+
+// ============================================================
+// Canvas setup
+// ============================================================
+const canvas = document.getElementById("scene");
+const ctx = canvas.getContext("2d");
+let W = 800, H = 500, DPR = 1;
+
+function resize() {
+  const r = canvas.parentElement.getBoundingClientRect();
+  DPR = window.devicePixelRatio || 1;
+  W = Math.max(r.width, 320);
+  H = Math.max(r.height, 240);
+  canvas.width = W * DPR;
+  canvas.height = H * DPR;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  layout();
+}
+window.addEventListener("resize", resize);
+
+// ============================================================
+// Model constants & state
+// ============================================================
+const N_EXPERTS = 8;
+const TOP_K = 2;
+const TYPES = {
+  code: { color: [34, 211, 238], css: "#22d3ee" },
+  math: { color: [251, 191, 36], css: "#fbbf24" },
+  text: { color: [167, 139, 250], css: "#a78bfa" },
+};
+const TYPE_KEYS = Object.keys(TYPES);
+
+const S = {
+  step: 0,
+  playing: true,
+  tokens: [],
+  spawnAcc: 0,
+  streamType: "mix",
+  balancing: true,
+  drops: 0,
+  routerFlash: 0,
+  denseGlow: 0,
+  raceDense: 0,
+  raceMoe: 0,
+  experts: [],
+};
+
+function freshExperts() {
+  const arr = [];
+  for (let i = 0; i < N_EXPERTS; i++) {
+    arr.push({
+      i, x: 0, y: 0, w: 92, h: 56,
+      load: 0, glow: 0,
+      proc: { code: 0, math: 0, text: 0 },
+      aff: { code: 0.3, math: 0.3, text: 0.3 },
+    });
+  }
+  return arr;
+}
+S.experts = freshExperts();
+
+// Layout positions, recomputed on resize
+const L = {};
+function layout() {
+  L.srcX = 34;
+  L.midY = H / 2;
+  L.routerX = W * 0.24;
+  L.sinkX = W - 36;
+  // experts: 4 cols x 2 rows centered at 60% width
+  const ew = 92, eh = 56, gx = 34, gy = 88;
+  const gridW = 4 * ew + 3 * gx;
+  const x0 = W * 0.6 - gridW / 2;
+  const y0 = H / 2 - eh - gy / 2;
+  S.experts.forEach((e, i) => {
+    e.w = ew; e.h = eh;
+    e.x = x0 + (i % 4) * (ew + gx);
+    e.y = y0 + Math.floor(i / 4) * (eh + gy);
+  });
+  // dense block
+  L.denseW = Math.min(190, W * 0.22);
+  L.denseH = Math.min(220, H * 0.42);
+  L.denseX = W * 0.55 - L.denseW / 2;
+  L.denseY = H / 2 - L.denseH / 2;
+  // step-5 lanes
+  L.laneDenseY = H * 0.28;
+  L.laneMoeY = H * 0.74;
+}
+
+// ============================================================
+// Steps
+// ============================================================
+const STEPS = [
+  {
+    title: "1 · Dense Transformer — one giant network",
+    detail: "Every token flows through the same feed-forward network. 100% of its parameters fire for every single token.",
+    hint: "Just watch: three kinds of tokens, one identical path.",
+    panel: "params",
+  },
+  {
+    title: "2 · MoE — many experts, one router",
+    detail: "The FFN is replaced by 8 experts. A small router picks the best 2 for each token; the other 6 stay idle.",
+    hint: "Same token stream — but only 25% of the parameters fire per token, while total capacity is 8×.",
+    panel: "params",
+  },
+  {
+    title: "3 · Specialization emerges",
+    detail: "Experts that do well on a token type get reinforced. Nobody assigns them a job — division of labor just happens.",
+    hint: "Try it: in the sidebar, feed only Code tokens and watch two experts turn cyan.",
+    panel: "types",
+  },
+  {
+    title: "4 · Without balancing, routing collapses",
+    detail: "If the router is free to play favorites, one expert gets swamped and tokens are dropped. An auxiliary loss punishes imbalance.",
+    hint: "Try it: switch load balancing off in the sidebar and watch the load bars.",
+    panel: "balance",
+  },
+  {
+    title: "5 · The payoff",
+    detail: "Dense and MoE chew through the same sentence at the same speed — but the MoE model owns 8× the total capacity.",
+    hint: "This is why modern LLMs are MoE: knowledge without proportional compute.",
+    panel: "race",
+  },
+];
+
+// ============================================================
+// Routing logic
+// ============================================================
+function pickDistinct(scores, k) {
+  const idx = scores
+    .map((s, i) => [s, i])
+    .sort((a, b) => b[0] - a[0])
+    .slice(0, k)
+    .map((p) => p[1]);
+  return idx;
+}
+
+function route(type) {
+  const E = S.experts;
+  if (S.step === 1) {
+    return pickDistinct(E.map(() => Math.random()), TOP_K);
+  }
+  if (S.step === 2) {
+    // affinity + tight noise → specialization emerges over time
+    const scores = E.map((e) => e.aff[type] * (0.85 + Math.random() * 0.3));
+    return pickDistinct(scores, TOP_K);
+  }
+  if (S.step === 3) {
+    if (S.balancing) {
+      // auxiliary-loss-style penalty on busy experts
+      const scores = E.map((e) => Math.random() - 1.8 * e.load);
+      return pickDistinct(scores, TOP_K);
+    }
+    // collapsed router: expert #2 is the favorite
+    const scores = E.map((e) => Math.random() + (e.i === 2 ? 2.5 : 0));
+    return pickDistinct(scores, TOP_K);
+  }
+  return pickDistinct(E.map(() => Math.random()), TOP_K);
+}
+
+// ============================================================
+// Tokens
+// ============================================================
+const TOKEN_SPEED = 250; // px per second
+const TOKEN_R = 7;
+
+function randomType() {
+  if (S.streamType !== "mix" && S.step === 2) return S.streamType;
+  return TYPE_KEYS[Math.floor(Math.random() * TYPE_KEYS.length)];
+}
+
+function spawnToken() {
+  const type = randomType();
+  const jitter = (Math.random() - 0.5) * 26;
+  const t = {
+    type,
+    x: L.srcX,
+    y: L.midY + jitter,
+    path: [],
+    wp: 0,
+    dropped: false,
+    dead: false,
+    lane: null, // used in step 5
+    progress: 0,
+  };
+
+  if (S.step === 0) {
+    t.path = [
+      { x: L.denseX + L.denseW / 2, y: t.y, act: "dense" },
+      { x: L.sinkX, y: t.y, act: "sink" },
+    ];
+  } else if (S.step <= 3) {
+    const chosen = route(type);
+    const p = [{ x: L.routerX, y: t.y, act: "router" }];
+    chosen.forEach((ei) => {
+      const e = S.experts[ei];
+      p.push({ x: e.x + e.w / 2, y: e.y + e.h / 2, act: "expert", expert: ei });
+    });
+    p.push({ x: L.sinkX, y: t.y, act: "sink" });
+    t.path = p;
+  } else {
+    // step 5: two lanes, one token per lane
+    t.lane = Math.random() < 0.5 ? "dense" : "moe";
+    const y = t.lane === "dense" ? L.laneDenseY : L.laneMoeY;
+    t.y = y;
+    t.path = [{ x: L.sinkX + 20, y, act: "sink" }];
+  }
+  S.tokens.push(t);
+}
+
+function onWaypoint(t, wp) {
+  if (wp.act === "router") {
+    S.routerFlash = 1;
+  } else if (wp.act === "dense") {
+    S.denseGlow = 1;
+  } else if (wp.act === "expert") {
+    const e = S.experts[wp.expert];
+    // dropped when an unbalanced router overloads the expert
+    if (S.step === 3 && !S.balancing && e.load > 0.8 && Math.random() < 0.75) {
+      t.dropped = true;
+      S.drops++;
+      return;
+    }
+    e.glow = 1;
+    e.load = Math.min(1, e.load + 0.28);
+    e.proc[t.type]++;
+    if (S.step === 2) e.aff[t.type] += 0.12; // reinforcement
+  } else if (wp.act === "sink") {
+    t.dead = true;
+    if (S.step === 4) {
+      if (t.lane === "dense") S.raceDense++;
+      else S.raceMoe++;
+    }
+  }
+}
+
+function updateTokens(dt) {
+  for (const t of S.tokens) {
+    if (t.dead) continue;
+    const target = t.path[t.wp];
+    const dx = target.x - t.x;
+    const dy = target.y - t.y;
+    const dist = Math.hypot(dx, dy);
+    const step = TOKEN_SPEED * dt;
+    if (dist <= step) {
+      t.x = target.x;
+      t.y = target.y;
+      onWaypoint(t, target);
+      t.wp++;
+      if (t.wp >= t.path.length) t.dead = true;
+    } else {
+      t.x += (dx / dist) * step;
+      t.y += (dy / dist) * step;
+    }
+  }
+  S.tokens = S.tokens.filter((t) => !t.dead);
+}
+
+// ============================================================
+// Drawing helpers
+// ============================================================
+function rr(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function css(rgbArr, a = 1) {
+  return `rgba(${rgbArr[0]},${rgbArr[1]},${rgbArr[2]},${a})`;
+}
+
+function expertBaseColor(e) {
+  const total = e.proc.code + e.proc.math + e.proc.text;
+  if (total < 2) return [51, 65, 85]; // slate-700
+  const mix = [0, 0, 0];
+  for (const k of TYPE_KEYS) {
+    const w = e.proc[k] / total;
+    const c = TYPES[k].color;
+    mix[0] += c[0] * w;
+    mix[1] += c[1] * w;
+    mix[2] += c[2] * w;
+  }
+  // blend 60% type color with slate for a muted look
+  return [
+    Math.round(mix[0] * 0.6 + 51 * 0.4),
+    Math.round(mix[1] * 0.6 + 65 * 0.4),
+    Math.round(mix[2] * 0.6 + 85 * 0.4),
+  ];
+}
+
+function drawLabel(text, x, y, size = 11, color = "#94a3b8", align = "center") {
+  ctx.fillStyle = color;
+  ctx.font = `${size}px -apple-system, "Segoe UI", sans-serif`;
+  ctx.textAlign = align;
+  ctx.textBaseline = "middle";
+  ctx.fillText(text, x, y);
+}
+
+function drawSource() {
+  ctx.save();
+  ctx.strokeStyle = "#334155";
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath();
+  ctx.moveTo(L.srcX - 14, L.midY - 70);
+  ctx.lineTo(L.srcX - 14, L.midY + 70);
+  ctx.stroke();
+  ctx.restore();
+  drawLabel("tokens", L.srcX - 14, L.midY - 84, 11);
+}
+
+function drawSink() {
+  ctx.save();
+  ctx.strokeStyle = "#334155";
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath();
+  ctx.moveTo(L.sinkX + 10, L.midY - 70);
+  ctx.lineTo(L.sinkX + 10, L.midY + 70);
+  ctx.stroke();
+  ctx.restore();
+  drawLabel("output", L.sinkX + 10, L.midY - 84, 11);
+}
+
+function drawRouter() {
+  const x = L.routerX, y = L.midY, r = 26;
+  ctx.save();
+  if (S.routerFlash > 0) {
+    ctx.shadowColor = "#818cf8";
+    ctx.shadowBlur = 30 * S.routerFlash;
+  }
+  ctx.beginPath();
+  ctx.moveTo(x, y - r);
+  ctx.lineTo(x + r, y);
+  ctx.lineTo(x, y + r);
+  ctx.lineTo(x - r, y);
+  ctx.closePath();
+  ctx.fillStyle = "#312e81";
+  ctx.fill();
+  ctx.strokeStyle = "#818cf8";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.restore();
+  drawLabel("router", x, y + r + 14, 11);
+  drawLabel("R", x, y, 15, "#e0e7ff");
+}
+
+function drawDenseBlock(glow) {
+  ctx.save();
+  if (glow > 0) {
+    ctx.shadowColor = "#6366f1";
+    ctx.shadowBlur = 40 * glow;
+  }
+  rr(L.denseX, L.denseY, L.denseW, L.denseH, 16);
+  ctx.fillStyle = glow > 0 ? `rgba(99,102,241,${0.35 + 0.45 * glow})` : "#1e293b";
+  ctx.fill();
+  ctx.strokeStyle = "#475569";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.restore();
+  drawLabel("FFN", L.denseX + L.denseW / 2, L.denseY + L.denseH / 2 - 10, 20, "#e2e8f0");
+  drawLabel("all 70B params", L.denseX + L.denseW / 2, L.denseY + L.denseH / 2 + 14, 11);
+}
+
+function drawExperts() {
+  for (const e of S.experts) {
+    const base = expertBaseColor(e);
+    ctx.save();
+    if (e.glow > 0) {
+      ctx.shadowColor = css(base);
+      ctx.shadowBlur = 26 * e.glow;
+    }
+    rr(e.x, e.y, e.w, e.h, 10);
+    ctx.fillStyle = css(base, 0.35 + 0.5 * e.glow);
+    ctx.fill();
+    ctx.strokeStyle = css(base, 0.9);
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.restore();
+    drawLabel("E" + (e.i + 1), e.x + e.w / 2, e.y + e.h / 2, 13, "#e2e8f0");
+    // load bar
+    const bw = e.w, bh = 5, bx = e.x, by = e.y + e.h + 8;
+    rr(bx, by, bw, bh, 2.5);
+    ctx.fillStyle = "#1e293b";
+    ctx.fill();
+    if (e.load > 0.01) {
+      rr(bx, by, bw * Math.min(e.load, 1), bh, 2.5);
+      ctx.fillStyle = e.load > 0.8 ? "#ef4444" : e.load > 0.5 ? "#f59e0b" : "#34d399";
+      ctx.fill();
+    }
+  }
+}
+
+function drawToken(t) {
+  const c = TYPES[t.type].color;
+  ctx.save();
+  if (t.dropped) {
+    ctx.strokeStyle = "#ef4444";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(t.x - 6, t.y - 6);
+    ctx.lineTo(t.x + 6, t.y + 6);
+    ctx.moveTo(t.x + 6, t.y - 6);
+    ctx.lineTo(t.x - 6, t.y + 6);
+    ctx.stroke();
+  } else {
+    ctx.shadowColor = css(c);
+    ctx.shadowBlur = 12;
+    ctx.beginPath();
+    ctx.arc(t.x, t.y, TOKEN_R, 0, Math.PI * 2);
+    ctx.fillStyle = css(c);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,0.75)";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawRaceLane(y, label, sub, isMoe) {
+  // machine block
+  const bw = isMoe ? W * 0.34 : W * 0.2;
+  const bh = 64;
+  const bx = W * 0.52 - bw / 2;
+  const by = y - bh / 2;
+  ctx.save();
+  rr(bx, by, bw, bh, 12);
+  ctx.fillStyle = isMoe ? "rgba(99,102,241,0.22)" : "#1e293b";
+  ctx.fill();
+  ctx.strokeStyle = isMoe ? "#818cf8" : "#475569";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.restore();
+  if (isMoe) {
+    // 8 mini experts inside
+    for (let i = 0; i < 8; i++) {
+      const mx = bx + 10 + i * ((bw - 20) / 8);
+      rr(mx + 2, by + 12, (bw - 20) / 8 - 6, bh - 24, 4);
+      ctx.fillStyle = "#312e81";
+      ctx.fill();
+      ctx.strokeStyle = "#6366f1";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+  } else {
+    drawLabel("FFN", bx + bw / 2, by + bh / 2, 16, "#e2e8f0");
+  }
+  drawLabel(label, bx + bw / 2, by - 26, 13, "#e2e8f0");
+  drawLabel(sub, bx + bw / 2, by - 10, 11);
+}
+
+// ============================================================
+// Scene render
+// ============================================================
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+
+  if (S.step <= 3) {
+    drawSource();
+    drawSink();
+    if (S.step === 0) {
+      drawDenseBlock(S.denseGlow);
+    } else {
+      drawRouter();
+      drawExperts();
+    }
+    for (const t of S.tokens) drawToken(t);
+  } else {
+    // step 5: two racing lanes
+    drawRaceLane(L.laneDenseY, "Dense · 70B total", "70B active per token", false);
+    drawRaceLane(L.laneMoeY, "MoE · 560B total", "only 140B active per token", true);
+    ctx.save();
+    ctx.strokeStyle = "#1e293b";
+    ctx.setLineDash([3, 6]);
+    ctx.beginPath();
+    ctx.moveTo(20, H / 2);
+    ctx.lineTo(W - 20, H / 2);
+    ctx.stroke();
+    ctx.restore();
+    for (const t of S.tokens) drawToken(t);
+    drawLabel("tokens in", L.srcX + 16, L.laneDenseY - 34, 11);
+    drawLabel("tokens in", L.srcX + 16, L.laneMoeY - 34, 11);
+  }
+}
+
+// ============================================================
+// Sidebar / step UI
+// ============================================================
+const el = (id) => document.getElementById(id);
+const PANELS = ["panel-params", "panel-types", "panel-balance", "panel-race"];
+
+function setStep(i) {
+  S.step = Math.max(0, Math.min(STEPS.length - 1, i));
+  S.tokens = [];
+  S.spawnAcc = 0;
+  const st = STEPS[S.step];
+  el("step-title").textContent = st.title;
+  el("step-detail").textContent = st.detail;
+  el("step-hint").textContent = st.hint;
+  el("step-counter").textContent = `${S.step + 1} / ${STEPS.length}`;
+
+  PANELS.forEach((p) => el(p).classList.add("hidden"));
+  if (st.panel === "params") {
+    el("panel-params").classList.remove("hidden");
+    const moe = S.step === 1;
+    el("m-total-label").textContent = moe ? "560B" : "70B";
+    el("m-total").style.width = moe ? "100%" : "12.5%";
+    el("m-active-label").textContent = moe ? "140B (25%)" : "70B (100%)";
+    el("m-active").style.width = moe ? "25%" : "100%";
+    el("panel-experts-live").classList.toggle("hidden", !moe);
+  } else if (st.panel === "types") {
+    el("panel-types").classList.remove("hidden");
+  } else if (st.panel === "balance") {
+    el("panel-balance").classList.remove("hidden");
+  } else if (st.panel === "race") {
+    el("panel-race").classList.remove("hidden");
+  }
+
+  document.querySelectorAll("#dots .dot").forEach((d, di) => {
+    d.classList.toggle("active", di === S.step);
+  });
+  el("btn-prev").disabled = S.step === 0;
+  el("btn-next").disabled = S.step === STEPS.length - 1;
+}
+
+function resetAll() {
+  S.tokens = [];
+  S.experts = freshExperts();
+  layout();
+  S.drops = 0;
+  S.raceDense = 0;
+  S.raceMoe = 0;
+  S.routerFlash = 0;
+  S.denseGlow = 0;
+}
+
+// --- Controls wiring ---
+el("btn-prev").addEventListener("click", () => setStep(S.step - 1));
+el("btn-next").addEventListener("click", () => setStep(S.step + 1));
+el("btn-reset").addEventListener("click", resetAll);
+el("btn-play").addEventListener("click", () => {
+  S.playing = !S.playing;
+  el("btn-play").innerHTML = S.playing ? "&#10074;&#10074;" : "&#9654;";
+});
+
+const dotsEl = el("dots");
+STEPS.forEach((_, i) => {
+  const d = document.createElement("div");
+  d.className = "dot";
+  d.title = STEPS[i].title;
+  d.addEventListener("click", () => setStep(i));
+  dotsEl.appendChild(d);
+});
+
+document.querySelectorAll(".type-btn").forEach((b) => {
+  b.addEventListener("click", () => {
+    document.querySelectorAll(".type-btn").forEach((x) => x.classList.remove("active"));
+    b.classList.add("active");
+    S.streamType = b.dataset.type;
+  });
+});
+
+el("toggle-balance").addEventListener("click", () => {
+  S.balancing = !S.balancing;
+  el("toggle-balance").classList.toggle("on", S.balancing);
+});
+
+// keyboard: arrows + space
+window.addEventListener("keydown", (ev) => {
+  if (ev.key === "ArrowRight") setStep(S.step + 1);
+  else if (ev.key === "ArrowLeft") setStep(S.step - 1);
+  else if (ev.key === " ") {
+    ev.preventDefault();
+    el("btn-play").click();
+  }
+});
+
+// ============================================================
+// Main loop
+// ============================================================
+const SPAWN_INTERVAL = [0.85, 0.75, 0.65, 0.7, 0.5];
+let last = performance.now();
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.max(0, Math.min((now - last) / 1000, 0.05));
+  last = now;
+  if (!S.playing) return;
+
+  // spawn
+  S.spawnAcc += dt;
+  if (S.spawnAcc >= SPAWN_INTERVAL[S.step] && S.tokens.length < 40) {
+    S.spawnAcc = 0;
+    spawnToken();
+  }
+
+  updateTokens(dt);
+
+  // decay
+  S.routerFlash = Math.max(0, S.routerFlash - dt * 2.5);
+  S.denseGlow = Math.max(0, S.denseGlow - dt * 2.5);
+  for (const e of S.experts) {
+    e.glow = Math.max(0, e.glow - dt * 2.2);
+    e.load = Math.max(0, e.load - dt * 0.22);
+  }
+
+  draw();
+
+  // live sidebar numbers
+  if (S.step === 1) {
+    const busy = S.experts.filter((e) => e.glow > 0.05).length;
+    el("m-busy").textContent = Math.max(busy, TOP_K);
+  } else if (S.step === 3) {
+    el("m-drops").textContent = S.drops;
+  } else if (S.step === 4) {
+    el("race-dense").textContent = S.raceDense;
+    el("race-moe").textContent = S.raceMoe;
+  }
+}
+
+resize();
+const initialStep = parseInt(new URLSearchParams(location.search).get("step") || "0", 10);
+setStep(isNaN(initialStep) ? 0 : initialStep);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

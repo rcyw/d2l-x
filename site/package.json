@@ -1,0 +1,28 @@
+{
+  "name": "@d2l-x/site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "pnpm build && pnpm preview",
+    "preview": "python3 -m http.server 4321 --bind 127.0.0.1 --directory dist",
+    "typecheck": "tsc --noEmit",
+    "check": "pnpm typecheck && pnpm build && python3 check-links.py"
+  },
+  "dependencies": {
+    "@fontsource-variable/noto-sans-sc": "5.3.1",
+    "esbuild": "0.28.2",
+    "github-slugger": "2.0.0",
+    "katex": "0.19.1",
+    "markdown-it": "15.0.3",
+    "markdown-it-texmath": "1.0.0",
+    "mermaid": "12.4.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0"
+  }
+}

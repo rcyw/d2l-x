@@ -1,0 +1,1684 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Understanding Gradient Descent</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.132.2/build/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.132.2/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/es6-shim/0.35.7/es6-shim.min.js"></script>
+    <script
+      id="MathJax-script"
+      async
+      src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"
+    ></script>
+    <!-- Add TWEEN.js for smooth animations -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tween.js/18.6.4/tween.umd.js"></script>
+    <style>
+      body {
+        margin: 0;
+        font-family: "Arial", sans-serif;
+        overflow-x: hidden;
+      }
+      canvas {
+        display: block;
+      }
+
+      .btn {
+        padding: 8px 16px;
+        border-radius: 4px;
+        cursor: pointer;
+        transition: all 0.3s;
+        margin-bottom: 5px; /* 为按钮添加底部边距，防止紧挨 */
+      }
+
+      /* 提高tooltip的z-index，确保显示在最上层 */
+      .tooltip {
+        position: absolute;
+        background: rgba(0, 0, 0, 0.7);
+        color: white;
+        padding: 5px 10px;
+        border-radius: 4px;
+        font-size: 14px;
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 0.3s;
+        z-index: 1000; /* 确保显示在最上层 */
+      }
+
+      /* 调整指示器位置和样式 */
+      .step-indicator {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        background: rgba(0, 0, 0, 0.7);
+        color: white;
+        padding: 8px 12px;
+        border-radius: 4px;
+        font-size: 14px;
+        z-index: 110; /* 确保适当的层级 */
+      }
+
+      .parameter-display {
+        position: absolute;
+        top: 10px;
+        left: 10px;
+        background: rgba(0, 0, 0, 0.7);
+        color: white;
+        padding: 8px 12px;
+        border-radius: 4px;
+        font-size: 14px;
+        z-index: 110; /* 确保适当的层级 */
+      }
+
+      /* 控制容器使用flexbox和更好的响应式设计 */
+      .controls-container {
+        position: absolute;
+        top: 50px; /* 调整位置，位于step-indicator下方 */
+        right: 10px;
+        background: rgba(0, 0, 0, 0.7);
+        color: white;
+        padding: 8px 12px; /* 增加内边距 */
+        border-radius: 4px;
+        font-size: 13px;
+        z-index: 110;
+        max-width: 190px; /* 限制最大宽度 */
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2); /* 添加阴影效果 */
+      }
+
+      .slider-container {
+        display: flex;
+        align-items: center;
+        margin-bottom: 10px;
+        flex-wrap: wrap; /* 在小屏幕上允许换行 */
+      }
+
+      .slider-container label {
+        margin-right: 10px;
+        min-width: 120px;
+      }
+
+      /* 增加响应式容器高度 */
+      .viz-container {
+        height: 500px;
+        position: relative;
+        overflow: hidden;
+        border-radius: 8px;
+
+        /* 媒体查询：在小屏幕上调整高度 */
+        @media (max-width: 768px) {
+          height: 400px;
+        }
+
+        @media (max-width: 480px) {
+          height: 350px;
+        }
+      }
+
+      .container {
+        width: 100%;
+        max-width: 1200px;
+        padding: 0 20px;
+        box-sizing: border-box;
+      }
+
+      .current-values {
+        font-size: 15px;
+        margin-top: 5px;
+        padding-top: 5px;
+        border-top: 1px dashed rgba(255, 255, 255, 0.2);
+      }
+
+      /* 改进轴标签定位和响应性 */
+      .axis-label {
+        position: absolute;
+        font-size: 14px;
+        text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.8);
+        pointer-events: none;
+        z-index: 90; /* 确保在表面下方但可见 */
+        background-color: rgba(0, 0, 0, 0.5);
+        padding: 3px 6px;
+        border-radius: 3px;
+        transition: opacity 0.3s ease;
+        font-weight: bold;
+      }
+
+      #x-axis-label {
+        color: #ff5555; /* 红色 - X轴 */
+        border: 1px solid rgba(255, 85, 85, 0.5);
+      }
+
+      #y-axis-label {
+        color: #55ff55; /* 绿色 - Y轴 */
+        border: 1px solid rgba(85, 255, 85, 0.5);
+      }
+
+      #z-axis-label {
+        color: #5555ff; /* 蓝色 - Z轴 */
+        border: 1px solid rgba(85, 85, 255, 0.5);
+      }
+
+      /* 媒体查询：在小屏幕上调整所有网格布局 */
+      @media (max-width: 768px) {
+        .grid {
+          grid-template-columns: 1fr !important;
+        }
+      }
+
+      /* 信息控制容器样式 */
+      #info-controls-container {
+        color: white;
+        font-size: 14px;
+        margin-bottom: 1.5rem;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1rem;
+        background-color: transparent;
+      }
+
+      #info-controls-container > div {
+        height: 100%;
+        min-height: 200px;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        transition: all 0.3s ease;
+        border-radius: 8px;
+      }
+      
+      #info-controls-container > div:hover {
+        box-shadow: 0 6px 12px rgba(0, 0, 0, 0.2);
+        transform: translateY(-2px);
+      }
+
+      /* 公式面板样式 */
+      #formula-display {
+        overflow-y: auto;
+        max-height: 100%;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(255, 255, 255, 0.3) rgba(0, 0, 0, 0.2);
+        padding: 15px;
+        grid-column: 1;
+        grid-row: 1;
+      }
+      
+      /* 右侧内容容器 */
+      #right-content {
+        grid-column: 2;
+        grid-row: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+      }
+      
+      /* Training Process 样式 */
+      #training-process {
+        flex: 1.5;
+        padding: 15px;
+        min-height: 0;
+      }
+      
+      /* Key Concepts 样式 */
+      #key-concepts {
+        flex: 1;
+        padding: 15px;
+        min-height: 0;
+      }
+      
+      /* 公式面板滚动条样式 */
+      #formula-display::-webkit-scrollbar {
+        width: 8px;
+      }
+      
+      #formula-display::-webkit-scrollbar-track {
+        background: rgba(0, 0, 0, 0.2);
+        border-radius: 4px;
+      }
+      
+      #formula-display::-webkit-scrollbar-thumb {
+        background-color: rgba(255, 255, 255, 0.3);
+        border-radius: 4px;
+      }
+      
+      /* 阶段信息样式 */
+      #stage-info {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 15px;
+        line-height: 1.5;
+        text-align: center;
+        padding: 10px;
+      }
+
+      /* 响应式调整 */
+      @media (max-width: 768px) {
+        #info-controls-container {
+          grid-template-columns: 1fr;
+          gap: 0.75rem;
+        }
+        
+        #info-controls-container > div {
+          min-height: 150px;
+        }
+        
+        #formula-display {
+          grid-column: 1;
+          grid-row: 1;
+        }
+        
+        #right-content {
+          grid-column: 1;
+          grid-row: 2;
+        }
+      }
+      
+      @media (max-width: 480px) {
+        #info-controls-container > div {
+          min-height: 120px;
+          padding: 10px;
+        }
+        
+        #formula-display {
+          max-height: 200px;
+        }
+        
+        #controls-container .slider-container {
+          margin-bottom: 10px;
+        }
+      }
+
+      /* 视角控制面板样式 */
+      .camera-presets {
+        position: absolute;
+        left: 10px;
+        bottom: 10px;
+        background: rgba(0, 0, 0, 0.7);
+        color: white;
+        padding: 8px 12px;
+        border-radius: 4px;
+        font-size: 14px;
+        z-index: 110;
+        display: flex;
+        flex-direction: column;
+      }
+      
+      .camera-presets h3 {
+        margin-bottom: 8px;
+        font-size: 14px;
+        font-weight: bold;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+        padding-bottom: 5px;
+      }
+      
+      .view-btn {
+        background: rgba(70, 70, 70, 0.7);
+        margin: 3px 0;
+        padding: 6px 10px;
+        border-radius: 3px;
+        cursor: pointer;
+        transition: all 0.2s;
+        border: 1px solid transparent;
+        text-align: left;
+      }
+      
+      .view-btn:hover {
+        background: rgba(100, 100, 100, 0.8);
+      }
+      
+      .view-btn.active {
+        border-color: #4A9FFF;
+        background: rgba(74, 159, 255, 0.3);
+      }
+      
+      /* 媒体查询：在小屏幕上调整样式 */
+      @media (max-width: 768px) {
+        .camera-presets {
+          flex-direction: row;
+          bottom: 10px; /* 放在底部 */
+          top: auto; /* 移除顶部定位 */
+          left: 50%;
+          transform: translateX(-50%);
+          padding: 4px 8px;
+        }
+        
+        .camera-presets h3 {
+          display: none;
+        }
+        
+        .view-btn {
+          margin: 0 3px;
+          padding: 4px 8px;
+          font-size: 12px;
+        }
+        
+        /* 移动设备上的控制面板样式 */
+        .controls-container {
+          top: 50px; /* 放在顶部 */
+          right: 10px; /* 保持在右侧 */
+          max-width: 125px; /* 调整宽度 */
+          padding: 6px 6px; /* 减小内边距 */
+          font-size: 12px;
+        }
+        
+        .controls-container h3 {
+          font-size: 12px;
+          margin-bottom: 5px;
+          padding-bottom: 4px;
+        }
+        
+        .slider-container {
+          margin-bottom: 6px;
+        }
+        
+        .slider-container label {
+          font-size: 12px;
+          min-width: auto;
+          margin-bottom: 3px;
+          display: block; /* 标签单独一行 */
+          width: 100%;
+        }
+        
+        .slider-container input[type="range"] {
+          width: 80px;
+        }
+      }
+      
+      /* 极小屏幕处理 */
+      @media (max-width: 480px) {
+        .camera-presets {
+          font-size: 12px;
+        }
+        
+        .view-btn {
+          padding: 3px 6px;
+          font-size: 11px;
+        }
+        
+        /* 极小屏幕上的控制面板 */
+        .controls-container {
+          max-width: 140px;
+          padding: 5px 7px;
+        }
+        
+        .slider-container input[type="range"] {
+          width: 80px; /* 更窄的滑块 */
+        }
+        
+        .slider-container span {
+          font-size: 11px;
+        }
+      }
+    </style>
+  </head>
+  <body class="bg-gray-900 text-white">
+    <div class="container mx-auto px-4 py-8">
+      <h1 class="text-3xl font-bold mb-4 text-center">
+        Gradient Descent Visualization
+      </h1>
+      <div class="mb-6 text-center max-w-3xl mx-auto">
+        <p class="text-gray-300">
+          Gradient descent is an optimization algorithm used to train neural
+          networks by minimizing the loss function.
+        </p>
+      </div>
+
+      <div id="visualization-container" class="viz-container bg-gray-800">
+        <!-- Three.js will render here -->
+        <div id="tooltip" class="tooltip"></div>
+        <div id="step-indicator" class="step-indicator">Step: 0</div>
+        <div id="parameter-display" class="parameter-display">
+          Loss: 0.00<br />
+          Parameters: [0.00, 0.00]
+        </div>
+        <!-- 重新添加坐标轴标签 -->
+        <div
+          id="x-axis-label"
+          class="axis-label"
+          style="bottom: 10px; right: 10px"
+        >
+          w₁ (Parameter 1)
+        </div>
+        <div id="y-axis-label" class="axis-label" style="top: 10px; left: 50%">
+          Loss
+        </div>
+        <div
+          id="z-axis-label"
+          class="axis-label"
+          style="bottom: 10px; left: 10px"
+        >
+          w₂ (Parameter 2)
+        </div>
+        
+        <!-- 添加视角控制面板 -->
+        <div id="camera-presets" class="camera-presets">
+          <h3>Camera Views</h3>
+          <button id="view-top" class="view-btn">Top View</button>
+          <button id="view-side" class="view-btn">Side View</button>
+          <button id="view-front" class="view-btn">Front View</button>
+          <button id="view-perspective" class="view-btn active">Perspective</button>
+        </div>
+        
+        <!-- 将控制面板放回到visualization-container中 -->
+        <div id="controls-container" class="controls-container">
+          <h3 class="text-sm font-bold border-b border-gray-700 pb-2 mb-2">Controls</h3>
+          <div class="slider-container">
+            <label for="learning-rate">Learning Rate:</label>
+            <input
+              type="range"
+              id="learning-rate"
+              min="0.01"
+              max="0.5"
+              step="0.01"
+              value="0.1"
+              class="w-32"
+            />
+            <span id="learning-rate-value" class="ml-2">0.10</span>
+          </div>
+          <div class="slider-container">
+            <label for="animation-speed">Animation Speed:</label>
+            <input
+              type="range"
+              id="animation-speed"
+              min="1"
+              max="10"
+              step="1"
+              value="3"
+              class="w-32"
+            />
+            <span id="animation-speed-value" class="ml-2">3</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 创建新容器，将按钮和stage-info放在一起 -->
+      <div class="bg-gray-800 p-4 rounded-lg my-4">
+        <div class="flex justify-center mb-4">
+          <button id="startBtn" class="btn bg-green-600 hover:bg-green-700 mx-1">
+            Start Animation
+          </button>
+          <button id="resetBtn" class="btn bg-red-600 hover:bg-red-700 mx-1">
+            Reset
+          </button>
+          <button id="stepBtn" class="btn bg-blue-600 hover:bg-blue-700 mx-1">
+            Step Forward
+          </button>
+        </div>
+        <div id="stage-info" class="text-center p-3">
+          Welcome to Gradient Descent Visualization
+        </div>
+      </div>
+
+      <!-- 重新组织布局：左侧Current Calculations，右侧Training Process和Key Concepts -->
+      <div id="info-controls-container" class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+        <!-- 公式显示面板 - 左侧 -->
+        <div id="formula-display" class="bg-gray-800 p-4 rounded-lg flex flex-col">
+          <h3 class="text-sm font-bold border-b border-gray-700 pb-2 mb-2">Current Calculations</h3>
+          <div id="loss-formula">
+            <p>Loss Function:</p>
+            <p>
+              \[ L(w_1, w_2) = 0.5(w_1^2 + w_2^2) + 0.2\sin(3w_1) +
+              0.3\cos(3w_2) \]
+            </p>
+            <div id="loss-value" class="current-values">Current loss: 0.00</div>
+          </div>
+          <div id="gradient-formula" class="mt-2">
+            <p>Gradient:</p>
+            <p>
+              \[ \nabla L = \begin{bmatrix} w_1 + 0.6\cos(3w_1) \\ w_2 -
+              0.9\sin(3w_2) \end{bmatrix} \]
+            </p>
+            <div id="gradient-value" class="current-values">
+              Current gradient: [0.00, 0.00]
+            </div>
+          </div>
+          <div id="update-formula" class="mt-2">
+            <p>Parameter Update:</p>
+            <p>\[ w_t = w_{t-1} - \alpha \nabla L \]</p>
+            <div id="update-value" class="current-values">
+              \( \alpha = 0.10 \)<br />
+              New parameters: [0.00, 0.00]
+            </div>
+          </div>
+        </div>
+
+        <!-- 右侧内容容器 -->
+        <div id="right-content">
+          <!-- Training Process - 右上 -->
+          <div id="training-process" class="bg-gray-800 p-4 rounded-lg">
+            <h2 class="text-xl font-bold mb-2">Training Process</h2>
+            <ol class="list-decimal list-inside space-y-2 text-gray-300">
+              <li id="step1" class="p-1">
+                <strong>Parameter Initialization:</strong> Random weights
+              </li>
+              <li id="step2" class="p-1">
+                <strong>Forward Propagation:</strong> Calculate model output
+              </li>
+              <li id="step3" class="p-1">
+                <strong>Loss Calculation:</strong> Compare with expected output
+              </li>
+              <li id="step4" class="p-1">
+                <strong>Gradient Calculation:</strong> Evaluate parameter
+                sensitivity
+              </li>
+              <li id="step5" class="p-1">
+                <strong>Parameter Update:</strong> Move in opposite direction of
+                gradient
+              </li>
+              <li id="step6" class="p-1">
+                <strong>Iteration:</strong> Repeat until loss is minimized
+              </li>
+            </ol>
+          </div>
+
+          <!-- Key Concepts - 右下 -->
+          <div id="key-concepts" class="bg-gray-800 p-4 rounded-lg">
+            <h2 class="text-xl font-bold mb-2">Key Concepts</h2>
+            <ul class="list-disc list-inside space-y-2 text-gray-300">
+              <li><strong>Loss Function:</strong> Measures model error</li>
+              <li>
+                <strong>Gradient:</strong> Direction of steepest increase in loss
+              </li>
+              <li>
+                <strong>Learning Rate:</strong> Step size for parameter updates
+              </li>
+              <li>
+                <strong>Local Minima:</strong> Points where gradient is zero
+              </li>
+              <li>
+                <strong>Convergence:</strong> When loss stabilizes at minimum
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // Main variables
+      let scene, camera, renderer, controls;
+      let lossSurface, gradientArrow, currentPoint;
+      let isAnimating = false;
+      let currentStep = 0;
+      let learningRate = 0.1;
+      let animationSpeed = 3;
+      let currentParams = [2.5, 2.5]; // Starting position (x, y)
+      let targetParams = [0, 0]; // Global minimum
+      let animationStage = 0; // Track which stage of the animation we're in
+      let contourLines = []; // Store contour lines for better visualization
+      let animationCounter = 0; // Counter for animation timing
+      
+      // 预设视角位置
+      const cameraPresets = {
+        top: {
+          position: new THREE.Vector3(0, 12, 0.1), // 稍微偏离正上方，避免渲染问题
+          target: new THREE.Vector3(0, -0.5, 0)
+        },
+        side: {
+          position: new THREE.Vector3(12, 2, 0), // 从X轴观察，添加一些高度以看到曲面
+          target: new THREE.Vector3(0, -0.5, 0)
+        },
+        front: {
+          position: new THREE.Vector3(0, 2, 12), // 从Z轴观察，添加一些高度以看到曲面
+          target: new THREE.Vector3(0, -0.5, 0)
+        },
+        perspective: {
+          position: new THREE.Vector3(7, 5, 7), // 更好的透视效果
+          target: new THREE.Vector3(0, -0.5, 0)
+        }
+      };
+      
+      // 当前活动的视角名称
+      let currentView = 'perspective';
+
+      // Particles system
+      let particleSystem,
+        particleCount = 1000;
+      let particleGeometry, particleMaterial;
+
+      // Advanced lighting
+      let lightHelper, spotLight, ambientLight, directionalLight;
+
+      // Visual parameters
+      let visualParams = {
+        particlesEnabled: true,
+        backgroundColor: "#141e30",
+      };
+
+      // 修复变量初始化顺序，先声明
+      let historyLine;
+      let historyPoints = [];
+
+      // DOM elements
+      const container = document.getElementById("visualization-container");
+      const startBtn = document.getElementById("startBtn");
+      const resetBtn = document.getElementById("resetBtn");
+      const stepBtn = document.getElementById("stepBtn");
+      const stepIndicator = document.getElementById("step-indicator");
+      const parameterDisplay = document.getElementById("parameter-display");
+      const tooltip = document.getElementById("tooltip");
+      const stageInfo = document.getElementById("stage-info");
+      const learningRateSlider = document.getElementById("learning-rate");
+      const learningRateValue = document.getElementById("learning-rate-value");
+      const animationSpeedSlider = document.getElementById("animation-speed");
+      const animationSpeedValue = document.getElementById(
+        "animation-speed-value"
+      );
+      
+      // 视角控制按钮
+      const viewTopBtn = document.getElementById("view-top");
+      const viewSideBtn = document.getElementById("view-side");
+      const viewFrontBtn = document.getElementById("view-front");
+      const viewPerspectiveBtn = document.getElementById("view-perspective");
+
+      // Formula display elements
+      const lossValueDisplay = document.getElementById("loss-value");
+      const gradientValueDisplay = document.getElementById("gradient-value");
+      const updateValueDisplay = document.getElementById("update-value");
+
+      // Step highlight elements
+      const stepElements = [
+        document.getElementById("step1"),
+        document.getElementById("step2"),
+        document.getElementById("step3"),
+        document.getElementById("step4"),
+        document.getElementById("step5"),
+        document.getElementById("step6"),
+      ];
+
+      // Animation stage descriptions
+      const stageDescriptions = [
+        "Starting point: Model parameters are initialized randomly. The red ball represents our current position in parameter space.",
+        "Forward propagation: Calculate the model's output with current parameters. Height represents the loss value.",
+        "Loss calculation: Compare the model's output to the expected output. Higher terrain = higher loss = worse performance.",
+        "Gradient calculation: The yellow arrow shows the direction of steepest decrease in the loss function.",
+        "Parameter update: Move parameters in the direction opposite to the gradient, scaled by the learning rate.",
+        "Iteration: Repeat the process until reaching a minimum. The ball should settle in a valley (local minimum).",
+      ];
+
+      // Initialize the scene
+      init();
+
+      // Wait for MathJax to load then render formulas
+      window.onload = function () {
+        // 重新排版公式
+        if (window.MathJax) {
+          window.MathJax.typeset();
+        }
+      };
+
+      // Main initialization function
+      function init() {
+        // Create scene
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(visualParams.backgroundColor);
+
+        // Create camera with improved initial position
+        camera = new THREE.PerspectiveCamera(
+          60,
+          container.clientWidth / container.clientHeight,
+          0.1,
+          1000
+        );
+        camera.position.set(6, 3, 7); // 降低高度，向后移动以获得更好的视角
+
+        // Create renderer with better settings
+        renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(container.clientWidth, container.clientHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        container.appendChild(renderer.domElement);
+
+        // Add orbit controls with better settings
+        controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.rotateSpeed = 0.7;
+        controls.minDistance = 3;
+        controls.maxDistance = 15;
+        controls.maxPolarAngle = Math.PI / 2.1; // Prevent going below the ground
+        controls.target.set(0, 1, 0); // 调整视角目标点，稍微向上看以便看到完整曲面
+        controls.update(); // 应用目标点设置
+
+        // Add better lighting with improved settings
+        addLighting();
+
+        // Create the loss function surface (a complex 3D terrain)
+        createLossSurface();
+
+        // Add coordinate axes for reference
+        addCoordinateAxes();
+
+        // Add contour lines for better visualization
+        addContourLines();
+
+        // Add current point marker
+        addCurrentPoint();
+
+        // Add history path
+        addHistoryPath();
+
+        // Add gradient arrow
+        addGradientArrow();
+
+        // Add global minimum marker
+        addGlobalMinimum();
+
+        // Add particle system for enhanced visuals
+        addParticleSystem();
+
+        // Add event listeners
+        window.addEventListener("resize", onWindowResize);
+        startBtn.addEventListener("click", toggleAnimation);
+        resetBtn.addEventListener("click", resetSimulation);
+        stepBtn.addEventListener("click", performStep);
+        
+        // 添加视角控制事件监听器
+        viewTopBtn.addEventListener("click", () => setCameraPreset("top"));
+        viewSideBtn.addEventListener("click", () => setCameraPreset("side"));
+        viewFrontBtn.addEventListener("click", () => setCameraPreset("front"));
+        viewPerspectiveBtn.addEventListener("click", () => setCameraPreset("perspective"));
+
+        // Add slider event listeners
+        learningRateSlider.addEventListener("input", function () {
+          learningRate = parseFloat(this.value);
+          learningRateValue.textContent = learningRate.toFixed(2);
+          updateGradientArrow();
+          updateFormulasDisplay();
+        });
+
+        animationSpeedSlider.addEventListener("input", function () {
+          animationSpeed = parseInt(this.value);
+          animationSpeedValue.textContent = animationSpeed;
+        });
+
+        // Start animation loop
+        animate();
+
+        // Update displays
+        updateDisplays();
+        updateFormulasDisplay();
+        updateStageInfo(0);
+
+        // 在DOM结构变更后，确保MathJax重新渲染公式
+        if (window.MathJax) {
+          window.MathJax.typeset();
+        }
+      }
+
+      // Add enhanced lighting with better settings
+      function addLighting() {
+        // Ambient light for basic illumination - slightly brighter
+        ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+        scene.add(ambientLight);
+
+        // Main directional light with improved shadows
+        directionalLight = new THREE.DirectionalLight(0xffffff, 0.7);
+        directionalLight.position.set(5, 15, 5);
+        directionalLight.castShadow = true;
+        
+        // Improve shadow quality
+        directionalLight.shadow.mapSize.width = 2048;
+        directionalLight.shadow.mapSize.height = 2048;
+        directionalLight.shadow.camera.near = 0.5;
+        directionalLight.shadow.camera.far = 30;
+        directionalLight.shadow.camera.left = -10;
+        directionalLight.shadow.camera.right = 10;
+        directionalLight.shadow.camera.top = 10;
+        directionalLight.shadow.camera.bottom = -10;
+        directionalLight.shadow.bias = -0.0001;
+        scene.add(directionalLight);
+
+        // Add spotlight for dramatic effect - change color to add visual interest
+        spotLight = new THREE.SpotLight(0x6495ED, 0.7); // 添加蓝色调
+        spotLight.position.set(-5, 10, 5);
+        spotLight.angle = Math.PI / 6;
+        spotLight.penumbra = 0.3;
+        spotLight.distance = 30;
+        spotLight.castShadow = true;
+        spotLight.shadow.mapSize.width = 1024;
+        spotLight.shadow.mapSize.height = 1024;
+        scene.add(spotLight);
+
+        // Light helper to visualize spotlight (hidden by default)
+        lightHelper = new THREE.SpotLightHelper(spotLight);
+        lightHelper.visible = false;
+        scene.add(lightHelper);
+
+        // Additional rim light from the back to highlight edges
+        const rimLight = new THREE.DirectionalLight(0xffffcc, 0.3);
+        rimLight.position.set(-2, 3, -10);
+        scene.add(rimLight);
+      }
+
+      // Add a particle system for visual enhancement
+      function addParticleSystem() {
+        // Create particle geometry
+        particleGeometry = new THREE.BufferGeometry();
+        const positions = new Float32Array(particleCount * 3);
+        const colors = new Float32Array(particleCount * 3);
+
+        // Create random positions for particles
+        for (let i = 0; i < particleCount; i++) {
+          // Position particles in a sphere around the global minimum
+          const radius = 5 + Math.random() * 5;
+          const theta = Math.random() * Math.PI * 2;
+          const phi = Math.acos(2 * Math.random() - 1);
+
+          positions[i * 3] = radius * Math.sin(phi) * Math.cos(theta);
+          positions[i * 3 + 1] = radius * Math.sin(phi) * Math.sin(theta);
+          positions[i * 3 + 2] = radius * Math.cos(phi);
+
+          // Generate color gradient
+          const color = new THREE.Color();
+          color.setHSL(i / particleCount, 0.8, 0.5);
+          colors[i * 3] = color.r;
+          colors[i * 3 + 1] = color.g;
+          colors[i * 3 + 2] = color.b;
+        }
+
+        particleGeometry.setAttribute(
+          "position",
+          new THREE.BufferAttribute(positions, 3)
+        );
+        particleGeometry.setAttribute(
+          "color",
+          new THREE.BufferAttribute(colors, 3)
+        );
+
+        // Create particle material
+        particleMaterial = new THREE.PointsMaterial({
+          size: 0.05,
+          transparent: true,
+          opacity: 0.6,
+          vertexColors: true,
+          blending: THREE.AdditiveBlending,
+          sizeAttenuation: true,
+        });
+
+        // Create particle system and add to scene
+        particleSystem = new THREE.Points(particleGeometry, particleMaterial);
+        scene.add(particleSystem);
+      }
+
+      // Update particle system on each frame
+      function updateParticles(time) {
+        if (!particleSystem || !visualParams.particlesEnabled) return;
+
+        const positions = particleSystem.geometry.attributes.position.array;
+
+        // Make particles move in a circular pattern
+        for (let i = 0; i < particleCount; i++) {
+          const ix = i * 3;
+          const iy = i * 3 + 1;
+          const iz = i * 3 + 2;
+
+          // Get current position
+          const x = positions[ix];
+          const y = positions[iy];
+          const z = positions[iz];
+
+          // Calculate distance from center
+          const distance = Math.sqrt(x * x + z * z);
+
+          // Calculate angle and increment it
+          const angle = Math.atan2(z, x) + 0.003 * (5 / distance);
+
+          // Update position with circular motion
+          positions[ix] = distance * Math.cos(angle);
+          positions[iz] = distance * Math.sin(angle);
+
+          // Add gentle vertical oscillation
+          positions[iy] = y + Math.sin(time * 0.001 + i * 0.01) * 0.02;
+        }
+
+        particleSystem.geometry.attributes.position.needsUpdate = true;
+      }
+
+      // Create the loss surface (a 3D representation of the loss function)
+      function createLossSurface() {
+        const geometry = new THREE.PlaneGeometry(10, 10, 150, 150); // Higher resolution
+
+        // Modify vertices to create our loss function surface
+        const vertices = geometry.attributes.position.array;
+        for (let i = 0; i < vertices.length; i += 3) {
+          const x = vertices[i];
+          const z = vertices[i + 2];
+
+          // Loss function: (x^2 + y^2) + sin(3x) + cos(3y) (removed random noise for smoother surface)
+          vertices[i + 1] =
+            0.5 * (x * x + z * z) +
+            0.2 * Math.sin(3 * x) +
+            0.3 * Math.cos(3 * z);
+        }
+
+        // Compute normals for proper lighting
+        geometry.computeVertexNormals();
+
+        // Create material with improved color gradient based on height
+        const material = new THREE.MeshStandardMaterial({
+          side: THREE.DoubleSide,
+          vertexColors: true,
+          metalness: 0.1,
+          roughness: 0.8,
+          flatShading: false,
+        });
+
+        // Set colors based on height to visualize the loss landscape
+        const colors = [];
+        for (let i = 0; i < vertices.length; i += 3) {
+          const height = vertices[i + 1];
+
+          // Create smoother color gradient from blue (low) to red (high)
+          if (height < 0.5) {
+            // Deep blue for very low values
+            colors.push(0, 0.3, 0.8);
+          } else if (height < 1.5) {
+            // Blue to cyan
+            const t = (height - 0.5) / 1.0;
+            colors.push(0, 0.5 + 0.5 * t, 0.8 - 0.2 * t);
+          } else if (height < 3) {
+            // Cyan to green to yellow
+            const t = (height - 1.5) / 1.5;
+            colors.push(t, 1, 0.6 * (1 - t));
+          } else if (height < 5) {
+            // Yellow to red
+            const t = (height - 3) / 2;
+            colors.push(1, 1 - t, 0);
+          } else {
+            // Red for high values
+            colors.push(1, 0, 0);
+          }
+        }
+
+        geometry.setAttribute(
+          "color",
+          new THREE.Float32BufferAttribute(colors, 3)
+        );
+
+        // Create mesh and add to scene
+        lossSurface = new THREE.Mesh(geometry, material);
+        lossSurface.rotation.x = -Math.PI / 2; // Rotate to horizontal
+        lossSurface.position.y = -0.5; // 向下移动整个曲面
+        lossSurface.receiveShadow = true;
+        scene.add(lossSurface);
+
+        // 改进1: 优化线框效果 - 使用分层线框以突出主要网格线
+        // 主要网格线 (少而明显)
+        const mainGridGeometry = new THREE.PlaneGeometry(10, 10, 10, 10);
+        mainGridGeometry.rotateX(-Math.PI / 2);
+        
+        // 设置和曲面相同的高度
+        const mainGridPositions = mainGridGeometry.attributes.position.array;
+        for (let i = 0; i < mainGridPositions.length; i += 3) {
+          const x = mainGridPositions[i];
+          const z = mainGridPositions[i + 2];
+          mainGridPositions[i + 1] = 0.5 * (x * x + z * z) + 0.2 * Math.sin(3 * x) + 0.3 * Math.cos(3 * z) + 0.02; // 略微抬高
+        }
+        
+        const mainGridMaterial = new THREE.LineBasicMaterial({
+          color: 0x4488ff,
+          transparent: true,
+          opacity: 0.2,
+          linewidth: 1
+        });
+        
+        const mainGridWireframe = new THREE.LineSegments(
+          new THREE.WireframeGeometry(mainGridGeometry),
+          mainGridMaterial
+        );
+        mainGridWireframe.position.y = -0.5; // 向下移动线框与曲面一致
+        scene.add(mainGridWireframe);
+        
+        // 细网格线 (密而不明显)
+        const wireframeMaterial = new THREE.LineBasicMaterial({
+          color: 0xffffff, 
+          transparent: true,
+          opacity: 0.05, // 降低不透明度
+        });
+        
+        const wireframeGeometry = new THREE.WireframeGeometry(geometry);
+        const wireframe = new THREE.LineSegments(wireframeGeometry, wireframeMaterial);
+        wireframe.position.y = -0.5; // 向下移动线框与曲面一致
+        scene.add(wireframe);
+        
+        // 改进2: 添加平面网格作为地面参考
+        const groundGrid = new THREE.GridHelper(10, 20, 0x555555, 0x222222);
+        groundGrid.position.y = -0.51; // 略微下移避免z-fighting，并与曲面一致
+        scene.add(groundGrid);
+      }
+
+      // Add contour lines for better visualization
+      function addContourLines() {
+        // Define contour levels with their colors
+        const contourLevels = [
+          { level: 0.5, color: 0x00ffff }, // 青色
+          { level: 1, color: 0x00ff00 },   // 绿色
+          { level: 2, color: 0xffff00 },   // 黄色
+          { level: 3, color: 0xff9900 },   // 橙色
+          { level: 5, color: 0xff5500 },   // 橙红色
+          { level: 7, color: 0xff0000 }    // 红色
+        ];
+
+        contourLevels.forEach((contour) => {
+          const level = contour.level;
+          const pointsArray = [];
+          const resolution = 120; // 增加分辨率
+          const size = 10; // Surface size
+          const threshold = 0.06; // 增大阈值，捕获更多点
+
+          // 创建连续的点集合用于线条
+          for (let i = 0; i < resolution; i++) {
+            for (let j = 0; j < resolution; j++) {
+              // Sample in a grid
+              const x = (i / (resolution - 1)) * size - size / 2;
+              const z = (j / (resolution - 1)) * size - size / 2;
+
+              // Calculate height at this point
+              const height =
+                0.5 * (x * x + z * z) +
+                0.2 * Math.sin(3 * x) +
+                0.3 * Math.cos(3 * z);
+
+              // If height is close to the contour level, add a point
+              if (Math.abs(height - level) < threshold) {
+                pointsArray.push(new THREE.Vector3(x, level + 0.03 - 0.5, z)); // 向下移动0.5，并保持偏移量以避免z-fighting
+              }
+            }
+          }
+
+          if (pointsArray.length > 0) {
+            // 1. 创建点渲染
+            const pointGeometry = new THREE.BufferGeometry().setFromPoints(pointsArray);
+            const pointMaterial = new THREE.PointsMaterial({
+              color: new THREE.Color(contour.color),
+              size: 0.07, // 增大点的尺寸
+              transparent: true,
+              opacity: 0.9, // 增加不透明度
+              sizeAttenuation: true
+            });
+
+            const contourPoints = new THREE.Points(pointGeometry, pointMaterial);
+            scene.add(contourPoints);
+            contourLines.push(contourPoints);
+            
+            // 2. 尝试用线条连接相近的点来形成更连续的等高线
+            // 将点按照x坐标排序
+            const sortedPoints = [...pointsArray].sort((a, b) => a.x - b.x);
+            
+            // 分成多个子组，每组包含相近的点
+            const segments = [];
+            let currentSegment = [sortedPoints[0]];
+            
+            for (let i = 1; i < sortedPoints.length; i++) {
+              const prev = sortedPoints[i-1];
+              const current = sortedPoints[i];
+              
+              // 如果点之间的距离足够近，添加到当前线段
+              if (Math.abs(current.x - prev.x) < 0.2 && Math.abs(current.z - prev.z) < 0.2) {
+                currentSegment.push(current);
+              } else {
+                // 否则开始一个新的线段
+                if (currentSegment.length > 5) { // 只保留足够长的线段
+                  segments.push([...currentSegment]);
+                }
+                currentSegment = [current];
+              }
+            }
+            
+            // 添加最后一个线段
+            if (currentSegment.length > 5) {
+              segments.push(currentSegment);
+            }
+            
+            // 为每个线段创建线条对象
+            segments.forEach(segment => {
+              const lineGeometry = new THREE.BufferGeometry().setFromPoints(segment);
+              const lineMaterial = new THREE.LineBasicMaterial({
+                color: new THREE.Color(contour.color),
+                linewidth: 2, // 注意：在WebGL中linewidth可能不会生效
+                transparent: true,
+                opacity: 0.8,
+              });
+              
+              const line = new THREE.Line(lineGeometry, lineMaterial);
+              scene.add(line);
+              contourLines.push(line);
+            });
+          }
+        });
+      }
+
+      // Add coordinate axes
+      function addCoordinateAxes() {
+        // 移除简单的AxesHelper
+        // const axesHelper = new THREE.AxesHelper(5);
+        // scene.add(axesHelper);
+
+        // 添加有箭头的坐标轴
+        const axisLength = 5.5;
+        const headLength = 0.4; // 箭头头部长度
+        const headWidth = 0.2;  // 箭头头部宽度
+        
+        // 创建坐标轴原点，向下移动0.5
+        const origin = new THREE.Vector3(0, -0.5, 0);
+        
+        // X轴 (红色)
+        const xDir = new THREE.Vector3(1, 0, 0);
+        const xArrow = new THREE.ArrowHelper(xDir, origin, axisLength, 0xff0000, headLength, headWidth);
+        scene.add(xArrow);
+        
+        // Y轴 (绿色)
+        const yDir = new THREE.Vector3(0, 1, 0);
+        const yArrow = new THREE.ArrowHelper(yDir, origin, axisLength, 0x00ff00, headLength, headWidth);
+        scene.add(yArrow);
+        
+        // Z轴 (蓝色)
+        const zDir = new THREE.Vector3(0, 0, 1);
+        const zArrow = new THREE.ArrowHelper(zDir, origin, axisLength, 0x0000ff, headLength, headWidth);
+        scene.add(zArrow);
+        
+        // 添加轴标签的小球体，使标签位置更加明显
+        const labelSphereGeometry = new THREE.SphereGeometry(0.12, 16, 16);
+        
+        // X轴标签球
+        const xLabelMaterial = new THREE.MeshBasicMaterial({ color: 0xff0000 });
+        const xLabelSphere = new THREE.Mesh(labelSphereGeometry, xLabelMaterial);
+        xLabelSphere.position.set(axisLength, -0.5, 0);
+        scene.add(xLabelSphere);
+        
+        // Y轴标签球
+        const yLabelMaterial = new THREE.MeshBasicMaterial({ color: 0x00ff00 });
+        const yLabelSphere = new THREE.Mesh(labelSphereGeometry, yLabelMaterial);
+        yLabelSphere.position.set(0, axisLength - 0.5, 0);
+        scene.add(yLabelSphere);
+        
+        // Z轴标签球
+        const zLabelMaterial = new THREE.MeshBasicMaterial({ color: 0x0000ff });
+        const zLabelSphere = new THREE.Mesh(labelSphereGeometry, zLabelMaterial);
+        zLabelSphere.position.set(0, -0.5, axisLength);
+        scene.add(zLabelSphere);
+
+        // 使用HTML元素替代THREE.js文本几何体
+        // 坐标轴标签会在animate函数中更新位置
+      }
+
+      // 更新坐标轴标签位置
+      function updateAxisLabels() {
+        // 获取HTML元素
+        const xAxisLabel = document.getElementById("x-axis-label");
+        const yAxisLabel = document.getElementById("y-axis-label");
+        const zAxisLabel = document.getElementById("z-axis-label");
+
+        if (xAxisLabel && yAxisLabel && zAxisLabel) {
+          // 投影3D位置到2D屏幕坐标
+          const xPos = new THREE.Vector3(5.5, -0.5, 0);
+          const yPos = new THREE.Vector3(0, 5.0, 0);
+          const zPos = new THREE.Vector3(0, -0.5, 5.5);
+          
+          xPos.project(camera);
+          yPos.project(camera);
+          zPos.project(camera);
+          
+          // 转换到CSS坐标
+          const widthHalf = container.clientWidth / 2;
+          const heightHalf = container.clientHeight / 2;
+          
+          const xScreen = (xPos.x * widthHalf) + widthHalf;
+          const xScreenY = -(xPos.y * heightHalf) + heightHalf;
+          
+          const yScreen = (yPos.x * widthHalf) + widthHalf;
+          const yScreenY = -(yPos.y * heightHalf) + heightHalf;
+          
+          const zScreen = (zPos.x * widthHalf) + widthHalf;
+          const zScreenY = -(zPos.y * heightHalf) + heightHalf;
+          
+          // 应用CSS位置
+          xAxisLabel.style.left = `${xScreen}px`;
+          xAxisLabel.style.top = `${xScreenY}px`;
+          
+          yAxisLabel.style.left = `${yScreen}px`;
+          yAxisLabel.style.top = `${yScreenY}px`;
+          
+          zAxisLabel.style.left = `${zScreen}px`;
+          zAxisLabel.style.top = `${zScreenY}px`;
+          
+          // 如果我们不是在使用预设视角（用户手动旋转了视图），则要调整标签可见性
+          if (!document.querySelector(".view-btn.active")) {
+            // 基于视角调整可见性，但保持基本可见性
+            const cameraPosition = camera.position.clone();
+            const angle = Math.atan2(cameraPosition.z, cameraPosition.x) * (180 / Math.PI);
+
+            if (angle > -45 && angle < 45) {
+              xAxisLabel.style.opacity = "1";
+            } else {
+              xAxisLabel.style.opacity = "0.5";
+            }
+
+            if (angle > 45 && angle < 135) {
+              zAxisLabel.style.opacity = "1";
+            } else {
+              zAxisLabel.style.opacity = "0.5";
+            }
+          }
+        }
+      }
+
+      // Add a path to track the history of points
+      function addHistoryPath() {
+        const geometry = new THREE.BufferGeometry();
+        const material = new THREE.LineBasicMaterial({
+          color: 0xff8080,
+          opacity: 0.7,
+          transparent: true,
+        });
+
+        historyLine = new THREE.Line(geometry, material);
+        scene.add(historyLine);
+      }
+
+      // Update history path
+      function updateHistoryPath() {
+        const x = currentParams[0];
+        const y = currentParams[1];
+        const z = calculateLoss(currentParams);
+
+        historyPoints.push(new THREE.Vector3(x, z - 0.5, y)); // 调整历史轨迹高度
+
+        // Keep only the last 500 points (increased from 100)
+        if (historyPoints.length > 500) {
+          historyPoints.shift();
+        }
+
+        historyLine.geometry.dispose();
+        historyLine.geometry = new THREE.BufferGeometry().setFromPoints(
+          historyPoints
+        );
+      }
+
+      // Add a sphere to represent the current point in parameter space
+      function addCurrentPoint() {
+        const geometry = new THREE.SphereGeometry(0.15, 32, 32);
+        const material = new THREE.MeshBasicMaterial({ color: 0xff0000 });
+        currentPoint = new THREE.Mesh(geometry, material);
+        currentPoint.position.set(
+          currentParams[0],
+          calculateLoss(currentParams) - 0.5, // 调整高度以匹配移动后的曲面
+          currentParams[1]
+        );
+        scene.add(currentPoint);
+      }
+
+      // Add gradient arrow
+      function addGradientArrow() {
+        // Create gradient arrow
+        const dir = new THREE.Vector3(0, 0, 0);
+        dir.normalize();
+        gradientArrow = new THREE.ArrowHelper(
+          dir,
+          new THREE.Vector3(0, 0, 0),
+          0,
+          0xffff00
+        );
+        gradientArrow.visible = false; // Start hidden
+        scene.add(gradientArrow);
+        updateGradientArrow();
+      }
+
+      // Update gradient arrow direction and length
+      function updateGradientArrow() {
+        const gradient = calculateGradient(currentParams);
+        const x = currentParams[0];
+        const y = currentParams[1];
+        const z = calculateLoss(currentParams);
+
+        // Calculate arrow direction (inverse of gradient for descent)
+        const dir = new THREE.Vector3(-gradient[0], 0, -gradient[1]);
+        dir.normalize();
+
+        // Scale arrow by learning rate and gradient magnitude
+        const length = Math.min(
+          0.5,
+          learningRate * Math.sqrt(gradient[0] * gradient[0] + gradient[1] * gradient[1])
+        );
+
+        // Update arrow
+        gradientArrow.position.set(x, z - 0.5, y); // 调整箭头位置高度
+        gradientArrow.setDirection(dir);
+        gradientArrow.setLength(length, length * 0.4, length * 0.3);
+        gradientArrow.visible = true;
+      }
+
+      // Add global minimum marker at origin
+      function addGlobalMinimum() {
+        const geometry = new THREE.SphereGeometry(0.1, 16, 16);
+        const material = new THREE.MeshBasicMaterial({
+          color: 0x00ff00,
+          transparent: true,
+          opacity: 0.7,
+        });
+        const minPoint = new THREE.Mesh(geometry, material);
+        minPoint.position.set(
+          targetParams[0],
+          calculateLoss(targetParams) - 0.5, // 调整全局最小值标记高度
+          targetParams[1]
+        );
+        scene.add(minPoint);
+
+        // Add pulsing effect
+        function pulse() {
+          new TWEEN.Tween(minPoint.scale)
+            .to(
+              {
+                x: 1.3,
+                y: 1.3,
+                z: 1.3,
+              },
+              1000
+            )
+            .easing(TWEEN.Easing.Quadratic.InOut)
+            .onComplete(function () {
+              new TWEEN.Tween(minPoint.scale)
+                .to(
+                  {
+                    x: 1.0,
+                    y: 1.0,
+                    z: 1.0,
+                  },
+                  1000
+                )
+                .easing(TWEEN.Easing.Quadratic.InOut)
+                .onComplete(pulse)
+                .start();
+            })
+            .start();
+        }
+        pulse();
+      }
+
+      // Calculate the loss for a given set of parameters
+      function calculateLoss(params) {
+        const x = params[0];
+        const y = params[1];
+        return 0.5 * (x * x + y * y) + 0.2 * Math.sin(3 * x) + 0.3 * Math.cos(3 * y);
+      }
+
+      // Calculate the gradient of the loss function
+      function calculateGradient(params) {
+        const x = params[0];
+        const y = params[1];
+        const gradX = x + 0.6 * Math.cos(3 * x);
+        const gradY = y - 0.9 * Math.sin(3 * y);
+        return [gradX, gradY];
+      }
+
+      // Update the position of the current point
+      function updatePointPosition() {
+        const x = currentParams[0];
+        const y = currentParams[1];
+        const z = calculateLoss(currentParams);
+        currentPoint.position.set(x, z - 0.5, y); // 调整高度以匹配移动后的曲面
+      }
+
+      // Update the formulas display with current values
+      function updateFormulasDisplay() {
+        const loss = calculateLoss(currentParams);
+        const gradient = calculateGradient(currentParams);
+
+        // Update loss value
+        lossValueDisplay.innerHTML = `Current loss: ${loss.toFixed(2)}`;
+
+        // Update gradient value
+        gradientValueDisplay.innerHTML = `Current gradient: [${gradient[0].toFixed(
+          2
+        )}, ${gradient[1].toFixed(2)}]`;
+
+        // Update parameter update formula
+        updateValueDisplay.innerHTML = `
+                \\( \\alpha = ${learningRate.toFixed(2)} \\)<br>
+                New parameters: [${(
+                  currentParams[0] -
+                  learningRate * gradient[0]
+                ).toFixed(2)}, 
+                ${(currentParams[1] - learningRate * gradient[1]).toFixed(2)}]
+            `;
+
+        // Force MathJax to typeset the updated formulas
+        if (window.MathJax) {
+          window.MathJax.typeset();
+        }
+      }
+
+      // Update the stage information
+      function updateStageInfo(stage) {
+        // Reset all highlights
+        stepElements.forEach((el) => {
+          el.classList.remove("bg-blue-800");
+        });
+
+        // Set the stage info text
+        stageInfo.textContent = stageDescriptions[stage];
+
+        // Highlight the current step
+        if (stage < stepElements.length) {
+          stepElements[stage].classList.add("bg-blue-800");
+        }
+
+        // Update animation stage
+        animationStage = stage;
+      }
+
+      // Perform one step of gradient descent
+      function performStep() {
+        const gradient = calculateGradient(currentParams);
+
+        // Update parameters in the direction opposite to the gradient
+        currentParams[0] -= learningRate * gradient[0];
+        currentParams[1] -= learningRate * gradient[1];
+
+        // Update visualizations
+        updatePointPosition();
+        updateGradientArrow();
+        updateHistoryPath();
+        updateDisplays();
+        updateFormulasDisplay();
+
+        // Increment step counter
+        currentStep++;
+        stepIndicator.textContent = `Step: ${currentStep}`;
+
+        // Update the stage info based on the step number
+        updateStageInfo(currentStep % 6);
+
+        // Check if we've converged
+        const loss = calculateLoss(currentParams);
+        if (loss < 0.1) {
+          isAnimating = false;
+          startBtn.textContent = "Start Animation";
+          stageInfo.textContent =
+            "Converged! The algorithm has found a minimum.";
+        }
+      }
+
+      // Toggle animation state
+      function toggleAnimation() {
+        isAnimating = !isAnimating;
+        startBtn.textContent = isAnimating
+          ? "Pause Animation"
+          : "Start Animation";
+      }
+
+      // Reset the simulation
+      function resetSimulation() {
+        // Reset parameters to starting point
+        currentParams = [2.5, 2.5];
+        currentStep = 0;
+        animationCounter = 0; // Reset animation counter
+
+        // Clear history
+        historyPoints = [];
+        historyLine.geometry.dispose();
+        historyLine.geometry = new THREE.BufferGeometry();
+
+        // Update visualizations
+        updatePointPosition();
+        updateGradientArrow();
+        updateDisplays();
+        updateFormulasDisplay();
+
+        // Update UI
+        stepIndicator.textContent = `Step: ${currentStep}`;
+        isAnimating = false;
+        startBtn.textContent = "Start Animation";
+        updateStageInfo(0);
+      }
+
+      // Update the parameter and loss displays
+      function updateDisplays() {
+        const loss = calculateLoss(currentParams);
+        parameterDisplay.innerHTML = `Loss: ${loss.toFixed(
+          2
+        )}<br>Parameters: [${currentParams[0].toFixed(
+          2
+        )}, ${currentParams[1].toFixed(2)}]`;
+      }
+
+      // Handle window resize
+      function onWindowResize() {
+        camera.aspect = container.clientWidth / container.clientHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(container.clientWidth, container.clientHeight);
+      }
+
+      // Animation loop
+      function animate() {
+        requestAnimationFrame(animate);
+
+        // Update TWEEN animations
+        TWEEN.update();
+
+        // Update controls
+        controls.update();
+
+        // Update axis labels
+        updateAxisLabels();
+
+        // Update particles
+        updateParticles(performance.now());
+
+        // Update light helper if visible
+        if (lightHelper.visible) {
+          lightHelper.update();
+        }
+
+        // Perform gradient descent step if animating
+        if (isAnimating) {
+          // Increment animation counter each frame
+          animationCounter++;
+          
+          // Calculate dynamic update frequency based on step count
+          // 1. Start with base frequency from animation speed
+          let updateFrequency = Math.max(1, 11 - animationSpeed);
+          
+          // 2. When step count exceeds 100, progressively slow down the updates
+          if (currentStep > 100) {
+            // Add additional slowdown factor based on step count
+            // The larger the step count, the slower the updates
+            const slowdownFactor = Math.floor((currentStep - 100) / 50) + 1;
+            updateFrequency = updateFrequency * slowdownFactor;
+            
+            // Cap the maximum slowdown to avoid extreme slowness
+            updateFrequency = Math.min(updateFrequency, 60); // Maximum 1 update per second at 60fps
+          }
+          
+          if (animationCounter % updateFrequency === 0) {
+            performStep();
+          }
+        }
+
+        // Standard render
+        renderer.render(scene, camera);
+      }
+
+      // 视角控制函数：设置和动画过渡到预设视角
+      function setCameraPreset(presetName) {
+        // 更新UI状态
+        document.querySelectorAll(".view-btn").forEach(btn => {
+          btn.classList.remove("active");
+        });
+        document.getElementById(`view-${presetName}`).classList.add("active");
+        
+        // 获取预设位置
+        const preset = cameraPresets[presetName];
+        currentView = presetName;
+        
+        // 使用TWEEN创建动画过渡
+        // 相机位置动画
+        new TWEEN.Tween(camera.position)
+          .to({
+            x: preset.position.x,
+            y: preset.position.y,
+            z: preset.position.z
+          }, 1000)
+          .easing(TWEEN.Easing.Cubic.InOut)
+          .start();
+        
+        // 目标点动画
+        new TWEEN.Tween(controls.target)
+          .to({
+            x: preset.target.x,
+            y: preset.target.y,
+            z: preset.target.z
+          }, 1000)
+          .easing(TWEEN.Easing.Cubic.InOut)
+          .onUpdate(() => {
+            controls.update();
+          })
+          .onComplete(() => {
+            // 移除控制器重置，避免旋转后回到初始状态
+            // controls.reset();
+            
+            // 更新控制器初始状态，使其与当前预设视角一致
+            controls.saveState();
+            
+            // 根据视角更新坐标轴标签可见性
+            updateAxisLabelVisibility(presetName);
+            
+            // 强制更新坐标轴标签位置
+            updateAxisLabels();
+          })
+          .start();
+      }
+      
+      // 根据当前视角更新坐标轴标签可见性
+      function updateAxisLabelVisibility(view) {
+        const xAxisLabel = document.getElementById("x-axis-label");
+        const yAxisLabel = document.getElementById("y-axis-label");
+        const zAxisLabel = document.getElementById("z-axis-label");
+        
+        // 默认全部显示
+        xAxisLabel.style.opacity = "1";
+        yAxisLabel.style.opacity = "1";
+        zAxisLabel.style.opacity = "1";
+        
+        // 根据视角调整可见性
+        switch(view) {
+          case 'top':
+            // 顶视图 - X和Z轴标签可见
+            yAxisLabel.style.opacity = "0.3";
+            break;
+          case 'side':
+            // 侧视图 - Y和Z轴标签可见
+            zAxisLabel.style.opacity = "0.3";
+            break;
+          case 'front':
+            // 前视图 - X和Y轴标签可见
+            xAxisLabel.style.opacity = "0.3";
+            break;
+          case 'perspective':
+            // 透视图 - 全部可见
+            break;
+        }
+      }
+    </script>
+  </body>
+</html>

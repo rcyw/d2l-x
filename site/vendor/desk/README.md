@@ -1,0 +1,1 @@
+The Platinum desktop, reading controls, styles and their fonts are sourced from rcyw/desk. See LICENSE and the included font licenses. Keep this snapshot aligned with the Desk components when updating the desktop. The local adapter exposes window bounds for side-by-side lessons, and stores reading preferences under the D2L-x storage key.

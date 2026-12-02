@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+data
+tmp.ipynb
+external/
+experiments/**/outputs/
+experiments/**/runs/
+experiments/**/checkpoints/
+experiments/**/wandb/
+node_modules/
+/site/dist/

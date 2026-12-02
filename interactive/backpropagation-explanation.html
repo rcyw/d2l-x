@@ -1,0 +1,2212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neural Network Backpropagation Visualization</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.132.2/build/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.132.2/examples/js/controls/OrbitControls.js"></script>
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$'], ['\\(', '\\)']],
+                displayMath: [['$$', '$$'], ['\\[', '\\]']],
+                processEscapes: true
+            },
+            svg: {
+                fontCache: 'global'
+            },
+            startup: {
+                ready: function() {
+                    MathJax.startup.defaultReady();
+                    console.log('MathJax is loaded and ready');
+                    window.MathJax.isReady = true;
+                }
+            }
+        };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js" id="MathJax-script" async></script>
+    <style>
+        body { 
+            margin: 0; 
+            overflow: hidden;
+        }
+        #info {
+            position: absolute;
+            top: 10px;
+            width: 100%;
+            text-align: center;
+            color: white;
+            z-index: 100;
+            pointer-events: none;
+        }
+        .control-panel {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 15px;
+            border-radius: 10px;
+            z-index: 100;
+            width: 550px;
+        }
+        .step-controls {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 10px;
+        }
+        .step-btn {
+            background: rgba(59, 130, 246, 0.7);
+            color: white;
+            border: none;
+            padding: 5px 10px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background 0.3s;
+        }
+        .step-btn:hover {
+            background: rgba(59, 130, 246, 0.9);
+        }
+        .step-btn:disabled {
+            background: rgba(156, 163, 175, 0.5);
+            cursor: not-allowed;
+        }
+        #current-step {
+            text-align: center;
+            font-weight: bold;
+            margin: 0 10px;
+        }
+        .step-description {
+            position: absolute;
+            top: 80px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 15px;
+            border-radius: 10px;
+            max-width: 300px;
+            z-index: 100;
+        }
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: rgba(0, 0, 0, 0.8);
+            z-index: 1000; /* Increased z-index to ensure it's above everything */
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+        .modal.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .modal-content {
+            background-color: #1f2937;
+            padding: 30px;
+            border-radius: 15px;
+            max-width: 780px;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+        .formula {
+            font-family: 'Courier New', monospace;
+            padding: 10px;
+            background-color: rgba(0, 0, 0, 0.3);
+            border-radius: 5px;
+            margin: 10px 0;
+            overflow-x: auto;
+        }
+        .legend {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 15px;
+            border-radius: 10px;
+            z-index: 100;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+        .legend-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 3px;
+            margin-right: 10px;
+        }
+        .neuron-label {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: 2px 5px;
+            border-radius: 4px;
+            font-size: 12px;
+            pointer-events: none;
+            z-index: 200;
+            white-space: nowrap;
+        }
+        .weight-label {
+            font-size: 10px;
+            background: rgba(0, 0, 0, 0.8);
+            border: 1px solid rgba(255, 255, 255, 0.5);
+            box-shadow: 0 0 5px rgba(0, 0, 0, 0.5);
+            z-index: 300; /* Increase z-index to ensure it's above other elements */
+            padding: 3px 5px; /* Increase padding to make labels larger */
+            color: white; /* Ensure text is clearly visible */
+            font-weight: bold; /* Bold text */
+            transition: transform 0.2s, background-color 0.2s;
+        }
+        .weight-label.highlighted {
+            background-color: rgba(100, 200, 255, 0.9);
+            transform: scale(1.2);
+            z-index: 350;
+            color: black;
+        }
+        .formula-display {
+            position: absolute;
+            top: 80px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 10px 15px;
+            border-radius: 10px;
+            max-width: 500px;
+            z-index: 500; /* Increased to make sure it's above weight labels */
+            text-align: left;
+            font-family: 'Courier New', monospace;
+            display: none;
+        }
+        .activation-viz {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.9);
+            padding: 20px;
+            border-radius:.75rem;
+            z-index: 1001; /* Above modal */
+            width: 450px; /* Increase width */
+            height: 350px; /* Increase height */
+            display: none;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.5); /* Add shadow effect to enhance visual separation */
+        }
+        .activation-viz canvas {
+            width: 100%;
+            height: 100%;
+            object-fit: contain; /* Ensure content fits container */
+        }
+        .activation-viz-close {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(200, 0, 0, 0.5);
+            border: none;
+            color: white;
+            width: 25px;
+            height: 25px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        /* New class for neuron label sprites */
+        .neuron-text-canvas {
+            background-color: rgba(0, 0, 0, 0.6);
+            border-radius: 4px;
+            padding: 2px;
+        }
+        /* Connection hover area */
+        .connection-hover-area {
+            position: absolute;
+            background: transparent;
+            cursor: pointer;
+            z-index: 250;
+            opacity: 0;
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-white">
+    <div id="container"></div>
+    
+    <div id="info" class="px-4">
+        <h1 class="text-2xl font-bold mb-2">Neural Network Backpropagation</h1>
+        <p class="mx-auto">An interactive visualization showing how neural networks learn through backpropagation</p>
+    </div>
+
+    <div class="control-panel">
+        <div class="mb-4">
+            <button id="start-btn" class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded">
+                Start Animation
+            </button>
+            <button id="reset-btn" class="bg-red-500 hover:bg-red-700 text-white font-bold py-2 px-4 rounded ml-2">
+                Reset
+            </button>
+            <button id="info-btn" class="bg-purple-500 hover:bg-purple-700 text-white font-bold py-2 px-4 rounded ml-2">
+                Explain Backpropagation
+            </button>
+        </div>
+        <div class="step-controls mb-3">
+            <button id="prev-step" class="step-btn" disabled>◀ Previous</button>
+            <span id="current-step">Step 0/7</span>
+            <button id="next-step" class="step-btn">Next ▶</button>
+        </div>
+        <div class="mb-2">
+            <label class="block text-sm">Learning Rate:</label>
+            <input type="range" id="learning-rate" min="0.01" max="0.5" step="0.01" value="0.1" class="w-full">
+            <span id="learning-rate-value">0.1</span>
+        </div>
+    </div>
+
+    <div id="step-description" class="step-description hidden">
+        <h3 class="font-bold mb-2">Forward Pass</h3>
+        <p id="description-text">Input data flows through the network to generate a prediction.</p>
+    </div>
+
+    <div id="formula-display" class="formula-display">
+        <h3 class="font-bold mb-2 text-white">Current Formula</h3>
+        <div id="current-formula" class="text-white mb-2"></div>
+        <div id="formula-explanation" class="text-sm text-gray-300"></div>
+    </div>
+
+    <div class="legend">
+        <h3 class="font-bold mb-2 text-sm">Legend</h3>
+        <div class="legend-item">
+            <div class="legend-color" style="background-color: #3b82f6;"></div>
+            <span class="text-xs">Input Neurons</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background-color: #10b981;"></div>
+            <span class="text-xs">Hidden Neurons (1st layer)</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background-color: #8b5cf6;"></div>
+            <span class="text-xs">Hidden Neurons (2nd layer)</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background-color: #ef4444;"></div>
+            <span class="text-xs">Output Neurons</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background-color: #00ff00;"></div>
+            <span class="text-xs">Positive Weights/Activations</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background-color: #ff0000;"></div>
+            <span class="text-xs">Negative Weights/Activations</span>
+        </div>
+        <div class="mt-3">
+            <button id="show-activation" class="bg-indigo-600 hover:bg-indigo-800 text-white text-xs font-bold py-1 px-2 rounded">
+                Show Activation Function
+            </button>
+        </div>
+    </div>
+
+    <div id="explanation-modal" class="modal">
+        <div class="modal-content">
+            <h2 class="text-xl font-bold mb-4">Understanding Backpropagation</h2>
+            
+            <p class="mb-3">Backpropagation is the key algorithm that allows neural networks to learn from data. It works by:</p>
+            
+            <ol class="list-decimal pl-5 mb-4 space-y-2">
+                <li><strong>Forward Pass:</strong> Input data flows through the network to produce a prediction.</li>
+                <li><strong>Error Calculation:</strong> Compare prediction with the expected output to calculate error.</li>
+                <li><strong>Backward Pass:</strong> Propagate error backwards through the network, calculating how each weight contributed to the error.</li>
+                <li><strong>Weight Update:</strong> Adjust weights to reduce error using gradient descent.</li>
+            </ol>
+            
+            <h3 class="font-bold mt-4 mb-2">Key Formulas</h3>
+            
+            <p><strong>1. Neuron Activation (Forward Pass):</strong></p>
+            <div class="formula">$a = \sigma\left(\sum_{i} w_i \times x_i\right)$</div>
+            <p class="text-sm text-gray-400">Where a is the neuron output, w_i are weights, and x_i are inputs</p>
+            
+            <p><strong>2. Output Layer Error (δ):</strong></p>
+            <div class="formula">$\delta_{output} = (expected - actual) \times \sigma'(actual)$</div>
+            
+            <p><strong>3. Hidden Layer Error (δ):</strong></p>
+            <div class="formula">$\delta_{hidden} = \left(\sum_k w_k \times \delta_k\right) \times \sigma'(output)$</div>
+            
+            <p><strong>4. Weight Update:</strong></p>
+            <div class="formula">$w_{new} = w_{old} + (learning\_rate \times \delta \times input)$</div>
+            
+            <h3 class="font-bold mt-4 mb-2">Training Examples</h3>
+            
+            <p class="mb-2"><strong>Leaf/Flower Classification:</strong></p>
+            <p>This example demonstrates how a neural network can classify objects based on features like color and size:</p>
+            <ul class="list-disc pl-5 mb-4 space-y-1">
+                <li><strong>Leaf:</strong> RGB(32, 107, 56), Volume 11.2ml → Output [1, 0]</li>
+                <li><strong>Flower:</strong> RGB(212, 170, 36), Volume 65.8ml → Output [0, 1]</li>
+            </ul>
+            <p class="text-sm text-gray-400">Note: In this demonstration, we've normalized the RGB values (divided by 255) and volume (divided by 100) to keep inputs in a similar range.</p>
+            
+            <p>The colors in the visualization represent:</p>
+            <ul class="list-disc pl-5 mb-4">
+                <li><span class="text-green-500">Green connections:</span> Positive weights/signals</li>
+                <li><span class="text-red-500">Red connections:</span> Negative weights/signals</li>
+                <li><span class="text-purple-500">Purple connections:</span> Backpropagating error signals</li>
+            </ul>
+            
+            <button id="close-modal" class="mt-4 bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded">
+                Close
+            </button>
+        </div>
+    </div>
+
+    <div id="activation-viz" class="activation-viz">
+        <button class="activation-viz-close">&times;</button>
+        <h3 class="text-white text-center font-bold mb-2">Sigmoid Activation Function</h3>
+        <canvas id="activation-canvas"></canvas>
+    </div>
+
+    <script>
+        // Three.js initialization
+        let scene, camera, renderer, controls;
+        let neurons = [];
+        let connections = [];
+        let animationStep = 0;
+        let isAnimating = false;
+        let animationId = null;
+        let manualStepMode = true;
+        let epoch = 0;
+        let stepDelay = 1000; // Animation step delay in milliseconds
+        let learningRate = 0.1;
+        let trainingData = {};
+        
+        // Neural network parameters
+        const layerSizes = [3, 4, 4, 2]; // Input, hidden layers, output
+        const layerDistance = 4;
+        const neuronDistance = 1.5;
+        
+        // Step descriptions for each animation step
+        const stepDescriptions = [
+            { title: "Initial State", text: "The neural network is initialized with random weights." },
+            { title: "Set Input Values", text: "Input data is set on the input neurons." },
+            { title: "Forward Pass", text: "Data flows through the network to produce a prediction." },
+            { title: "Error Calculation", text: "The error between prediction and expected output is calculated." },
+            { title: "Output Layer Deltas", text: "The contribution of each output neuron to the error is calculated." },
+            { title: "Backpropagate Deltas", text: "The error is propagated backwards through the network." },
+            { title: "Update Weights", text: "The weights are updated to reduce the error in future predictions." },
+            { title: "Updated Network", text: "The network now has updated weights ready for the next training example." }
+        ];
+        
+        // Initialize the scene
+        function init() {
+            // Create scene
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0f172a); // Dark blue background
+            
+            // Create camera
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.z = 12; // Adjusted to bring the view closer
+            
+            // Create renderer
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            document.getElementById('container').appendChild(renderer.domElement);
+            
+            // Add orbit controls
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            
+            // Add lights
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+            scene.add(ambientLight);
+            
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            directionalLight.position.set(1, 1, 1);
+            scene.add(directionalLight);
+            
+            // Create neural network
+            createNeuralNetwork();
+            
+            // Set up Leaf/Flower classification data
+            setupLeafFlowerData();
+            
+            // Handle window resize
+            window.addEventListener('resize', onWindowResize);
+            
+            // Add event listeners
+            document.getElementById('start-btn').addEventListener('click', toggleAnimation);
+            document.getElementById('reset-btn').addEventListener('click', resetAnimation);
+            document.getElementById('learning-rate').addEventListener('input', updateLearningRate);
+            document.getElementById('info-btn').addEventListener('click', showExplanationModal);
+            document.getElementById('close-modal').addEventListener('click', hideExplanationModal);
+            document.getElementById('show-activation').addEventListener('click', showActivationFunction);
+            document.querySelector('.activation-viz-close').addEventListener('click', hideActivationFunction);
+            
+            // Add step control buttons event listeners
+            document.getElementById('next-step').addEventListener('click', nextStep);
+            document.getElementById('prev-step').addEventListener('click', prevStep);
+            
+            // Show the step description
+            document.getElementById('step-description').classList.remove('hidden');
+            updateStepDisplay();
+            
+            // Create value labels for neurons
+            createNeuronLabels();
+            
+            // Create weight labels for connections
+            createWeightLabels();
+            
+            // Setup activation function visualization
+            setupActivationCanvas();
+            
+            // Start rendering
+            animate();
+        }
+        
+        // Create HTML labels for neuron values
+        function createNeuronLabels() {
+            // Remove any existing labels
+            const existingLabels = document.querySelectorAll('.neuron-label');
+            existingLabels.forEach(label => label.remove());
+            
+            // Create a label for each neuron
+            for (let l = 0; l < neurons.length; l++) {
+                for (let n = 0; n < neurons[l].length; n++) {
+                    const neuron = neurons[l][n];
+                    
+                    // Create label element
+                    const label = document.createElement('div');
+                    label.className = 'neuron-label';
+                    label.id = `neuron-label-${l}-${n}`;
+                    label.style.display = 'none'; // Initially hidden
+                    
+                    // Add to document
+                    document.body.appendChild(label);
+                    
+                    // Store reference to label
+                    neuron.valueLabel = label;
+                }
+            }
+        }
+        
+        // Update neuron value labels
+        function updateNeuronLabels() {
+            // Update position and content of each neuron label
+            for (let l = 0; l < neurons.length; l++) {
+                for (let n = 0; n < neurons[l].length; n++) {
+                    const neuron = neurons[l][n];
+                    const label = neuron.valueLabel;
+                    
+                    if (!label) continue;
+                    
+                    // Get neuron's screen position
+                    const position = new THREE.Vector3();
+                    neuron.mesh.getWorldPosition(position);
+                    position.project(camera);
+                    
+                    // Convert to screen coordinates
+                    const x = (position.x * 0.5 + 0.5) * window.innerWidth;
+                    const y = (-(position.y * 0.5) + 0.5) * window.innerHeight;
+                    
+                    // Set label position
+                    label.style.left = `${x}px`;
+                    label.style.top = `${y - 30}px`; // Show above neuron
+                    
+                    // Set label content
+                    let content = '';
+                    
+                    // Enhanced input layer label content, especially at Step 1
+                    if (l === 0 && animationStep === 1) {
+                        const value = neuron.value.toFixed(3);
+                        if (n === 0) {
+                            // Red channel
+                            const rgbValue = Math.round(neuron.value * 255);
+                            content = `<span style="color:#ff9999">R: ${rgbValue}</span><br>v: ${value}`;
+                        } else if (n === 1) {
+                            // Green channel
+                            const rgbValue = Math.round(neuron.value * 255);
+                            content = `<span style="color:#99ff99">G: ${rgbValue}</span><br>v: ${value}`;
+                        } else if (n === 2) {
+                            // Blue channel
+                            const rgbValue = Math.round(neuron.value * 255);
+                            content = `<span style="color:#9999ff">B: ${rgbValue}</span><br>v: ${value}`;
+                        } else if (n === 3) {
+                            // Volume
+                            const volumeValue = (neuron.value * 100).toFixed(1);
+                            content = `<span style="color:#ffff99">Vol: ${volumeValue}ml</span><br>v: ${value}`;
+                        }
+                    } else {
+                        // Standard content
+                        const value = neuron.value.toFixed(3);
+                        content += `v: ${value}`;
+                        
+                        // Delta (only show if non-zero, 3 decimal places)
+                        if (Math.abs(neuron.delta) > 0.0001) {
+                            const delta = neuron.delta.toFixed(3);
+                            content += `<br>δ: ${delta}`;
+                        }
+                    }
+                    
+                    label.innerHTML = content;
+                    
+                    // Modified display logic: Always show input layer neuron labels during Step 1
+                    if ((animationStep === 1 && l === 0) || neuron.value > 0.01 || Math.abs(neuron.delta) > 0.01) {
+                        label.style.display = 'block';
+                        
+                        // In Step 1, add special styles to input layer neuron labels to make them more noticeable
+                        if (animationStep === 1 && l === 0) {
+                            label.style.background = 'rgba(0, 0, 0, 0.85)'; // Darker background to increase contrast
+                            label.style.fontWeight = 'bold';
+                            label.style.padding = '4px 8px';
+                            label.style.fontSize = '14px';
+                            label.style.border = '2px solid white';
+                            label.style.boxShadow = '0 0 10px rgba(255,255,255,0.5)'; // Add glow effect
+                        } else {
+                            // Restore default style
+                            label.style.background = 'rgba(0, 0, 0, 0.7)';
+                            label.style.fontWeight = 'normal';
+                            label.style.padding = '2px 5px';
+                            label.style.fontSize = '12px';
+                            label.style.border = 'none';
+                            label.style.boxShadow = 'none';
+                        }
+                    } else {
+                        label.style.display = 'none';
+                    }
+                }
+            }
+        }
+        
+        // Create HTML labels for connection weights
+        function createWeightLabels() {
+            // Remove any existing labels
+            const existingLabels = document.querySelectorAll('.weight-label');
+            existingLabels.forEach(label => label.remove());
+            
+            // Remove any existing hover areas
+            const existingHoverAreas = document.querySelectorAll('.connection-hover-area');
+            existingHoverAreas.forEach(area => area.remove());
+            
+            // Create a label for each connection
+            for (let i = 0; i < connections.length; i++) {
+                const connection = connections[i];
+                
+                // Create label element
+                const label = document.createElement('div');
+                label.className = 'neuron-label weight-label';
+                label.id = `weight-label-${i}`;
+                label.style.display = 'none'; // Initially hidden
+                label.style.zIndex = '150'; // Make sure weight labels are below the modal z-index
+                
+                // Add to document
+                document.body.appendChild(label);
+                
+                // Store reference to label
+                connection.weightLabel = label;
+                
+                // Create hover area for this connection
+                createConnectionHoverArea(connection, i);
+            }
+        }
+        
+        // Create hover area for a connection
+        function createConnectionHoverArea(connection, index) {
+            const hoverArea = document.createElement('div');
+            hoverArea.className = 'connection-hover-area';
+            hoverArea.id = `connection-hover-${index}`;
+            
+            // Position hover area - will be updated in animation loop
+            document.body.appendChild(hoverArea);
+            
+            // Store reference
+            connection.hoverArea = hoverArea;
+            
+            // Add event listeners
+            hoverArea.addEventListener('mouseenter', () => {
+                if (connection.weightLabel) {
+                    connection.weightLabel.classList.add('highlighted');
+                }
+                // Highlight the connection
+                if (connection.mesh) {
+                    connection.mesh.material.emissive = new THREE.Color(0x3388ff);
+                    connection.mesh.material.emissiveIntensity = 0.7;
+                    connection.mesh.material.opacity = 1.0;
+                    
+                    // Temporarily increase thickness
+                    connection.mesh.scale.set(1.5, 1, 1.5);
+                }
+            });
+            
+            hoverArea.addEventListener('mouseleave', () => {
+                if (connection.weightLabel) {
+                    connection.weightLabel.classList.remove('highlighted');
+                }
+                // Reset connection appearance
+                if (connection.mesh) {
+                    connection.mesh.material.emissive = new THREE.Color(0x000000);
+                    connection.mesh.material.emissiveIntensity = 0;
+                    
+                    // Reset scale and opacity based on current step
+                    updateConnectionsVisibility();
+                }
+            });
+        }
+        
+        // Update connection weight labels
+        function updateWeightLabels() {
+            // Don't update weight labels if modal is active
+            if (document.getElementById('explanation-modal').classList.contains('active')) {
+                return;
+            }
+            
+            // Calculate optimal positions for weight labels to avoid overlap
+            const labelPositions = optimizeWeightLabelPositions();
+            
+            // Update position and content of each weight label
+            for (let i = 0; i < connections.length; i++) {
+                const connection = connections[i];
+                const label = connection.weightLabel;
+                const hoverArea = connection.hoverArea;
+                
+                if (!label || !hoverArea) continue;
+                
+                // Get midpoint of connection
+                const start = connection.startNeuron.position;
+                const end = connection.endNeuron.position;
+                const midpoint = new THREE.Vector3().addVectors(start, end).multiplyScalar(0.5);
+                
+                // Project to screen coordinates
+                const position = midpoint.clone().project(camera);
+                
+                // Convert to screen coordinates
+                const x = (position.x * 0.5 + 0.5) * window.innerWidth;
+                const y = (-(position.y * 0.5) + 0.5) * window.innerHeight;
+                
+                // Set label position (use optimized position from labelPositions if available)
+                const optimizedPos = labelPositions[i] || { x, y };
+                label.style.left = `${optimizedPos.x}px`;
+                label.style.top = `${optimizedPos.y}px`;
+                
+                // Set hover area position and size
+                const direction = new THREE.Vector3().subVectors(end, start);
+                const length = direction.length() * 100; // scaled for screen
+                const width = 30; // Width of hover area in pixels
+                
+                // Calculate points for hover area
+                const startScreen = start.clone().project(camera);
+                const startX = (startScreen.x * 0.5 + 0.5) * window.innerWidth;
+                const startY = (-(startScreen.y * 0.5) + 0.5) * window.innerHeight;
+                
+                const endScreen = end.clone().project(camera);
+                const endX = (endScreen.x * 0.5 + 0.5) * window.innerWidth;
+                const endY = (-(endScreen.y * 0.5) + 0.5) * window.innerHeight;
+                
+                // Calculate angle of line
+                const angle = Math.atan2(endY - startY, endX - startX);
+                
+                // Set hover area position and dimensions
+                hoverArea.style.width = `${Math.sqrt(Math.pow(endX - startX, 2) + Math.pow(endY - startY, 2))}px`;
+                hoverArea.style.height = `${width}px`;
+                hoverArea.style.left = `${startX}px`;
+                hoverArea.style.top = `${startY - width/2}px`;
+                hoverArea.style.transformOrigin = '0 50%';
+                hoverArea.style.transform = `rotate(${angle}rad)`;
+                
+                // Set label content (weight and delta)
+                const weight = connection.weight.toFixed(2);
+                let content = `w: ${weight}`;
+                
+                // Add delta if non-zero
+                if (Math.abs(connection.delta) > 0.0001) {
+                    const delta = connection.delta.toFixed(3);
+                    content += `<br>Δw: ${delta}`;
+                }
+                
+                label.innerHTML = content;
+                
+                // Show weight labels for all connections
+                label.style.display = 'block';
+            }
+        }
+        
+        // Helper function to optimize label positions to avoid overlap
+        function optimizeWeightLabelPositions() {
+            const positions = [];
+            const occupiedSpaces = [];
+            const labelWidth = 60; // Approximate width in pixels
+            const labelHeight = 30; // Approximate height in pixels
+            const minDistance = 40; // Minimum distance between labels
+            
+            for (let i = 0; i < connections.length; i++) {
+                const connection = connections[i];
+                
+                // Skip if no label
+                if (!connection.weightLabel) {
+                    positions.push(null);
+                    continue;
+                }
+                
+                // Get midpoint of connection
+                const start = connection.startNeuron.position;
+                const end = connection.endNeuron.position;
+                const midpoint = new THREE.Vector3().addVectors(start, end).multiplyScalar(0.5);
+                
+                // Project to screen coordinates
+                const position = midpoint.clone().project(camera);
+                
+                // Convert to screen coordinates
+                let x = (position.x * 0.5 + 0.5) * window.innerWidth;
+                let y = (-(position.y * 0.5) + 0.5) * window.innerHeight;
+                
+                // Adjust position to avoid overlap
+                let bestPos = { x, y };
+                let bestOverlap = checkOverlap(bestPos, occupiedSpaces, labelWidth, labelHeight);
+                
+                // Try different offsets if there's overlap
+                if (bestOverlap) {
+                    const offsets = [
+                        { x: 0, y: -minDistance },
+                        { x: 0, y: minDistance },
+                        { x: -minDistance, y: 0 },
+                        { x: minDistance, y: 0 },
+                        { x: -minDistance, y: -minDistance },
+                        { x: minDistance, y: minDistance },
+                        { x: -minDistance, y: minDistance },
+                        { x: minDistance, y: -minDistance }
+                    ];
+                    
+                    for (const offset of offsets) {
+                        const testPos = { x: x + offset.x, y: y + offset.y };
+                        const overlap = checkOverlap(testPos, occupiedSpaces, labelWidth, labelHeight);
+                        
+                        if (!overlap) {
+                            bestPos = testPos;
+                            bestOverlap = false;
+                            break;
+                        }
+                    }
+                }
+                
+                // Mark this space as occupied
+                occupiedSpaces.push({
+                    x: bestPos.x,
+                    y: bestPos.y,
+                    width: labelWidth,
+                    height: labelHeight
+                });
+                
+                positions.push(bestPos);
+            }
+            
+            return positions;
+        }
+        
+        // Helper function to check if a position overlaps with occupied spaces
+        function checkOverlap(pos, occupiedSpaces, width, height) {
+            for (const space of occupiedSpaces) {
+                if (pos.x < space.x + space.width &&
+                    pos.x + width > space.x &&
+                    pos.y < space.y + space.height &&
+                    pos.y + height > space.y) {
+                    return true; // Overlap detected
+                }
+            }
+            return false; // No overlap
+        }
+        
+        // Display formula
+        function showFormula(formula, explanation) {
+            const formulaDisplay = document.getElementById('formula-display');
+            const currentFormula = document.getElementById('current-formula');
+            const formulaExplanation = document.getElementById('formula-explanation');
+            
+            currentFormula.innerHTML = formula;
+            formulaExplanation.textContent = explanation;
+            formulaDisplay.style.display = 'block';
+            
+            // Render LaTeX formulas
+            if (window.MathJax) {
+                try {
+                    if (typeof MathJax.typesetPromise === 'function') {
+                        MathJax.typesetPromise([currentFormula]).catch(function (err) {
+                            console.log('Error typesetting math:', err);
+                            // If typesetting failed, ensure the raw formulas are still visible
+                            ensureFormulaIsVisible(currentFormula);
+                        });
+                    } else if (typeof MathJax.typeset === 'function') {
+                        try {
+                            MathJax.typeset([currentFormula]);
+                        } catch (err) {
+                            console.log('Error typesetting math:', err);
+                            ensureFormulaIsVisible(currentFormula);
+                        }
+                    } else if (typeof MathJax.Hub !== 'undefined' && typeof MathJax.Hub.Queue === 'function') {
+                        // For MathJax v2
+                        MathJax.Hub.Queue(["Typeset", MathJax.Hub, currentFormula]);
+                    } else {
+                        console.log('MathJax is available but typesetting methods are not found');
+                        ensureFormulaIsVisible(currentFormula);
+                    }
+                } catch (err) {
+                    console.log('Error using MathJax:', err);
+                    ensureFormulaIsVisible(currentFormula);
+                }
+            } else {
+                console.log('MathJax is not available');
+                ensureFormulaIsVisible(currentFormula);
+            }
+        }
+        
+        // Ensure formula is visible even if MathJax fails
+        function ensureFormulaIsVisible(element) {
+            // Replace LaTeX delimiters with basic formatting to make equations readable
+            const content = element.innerHTML;
+            const formattedContent = content
+                .replace(/\$\$(.*?)\$\$/g, '<div class="formula-fallback">$1</div>')
+                .replace(/\\\[(.*?)\\\]/g, '<div class="formula-fallback">$1</div>')
+                .replace(/\$(.*?)\$/g, '<span class="formula-inline-fallback">$1</span>')
+                .replace(/\\\((.*?)\\\)/g, '<span class="formula-inline-fallback">$1</span>');
+            
+            if (content !== formattedContent) {
+                element.innerHTML = formattedContent;
+                // Add basic styling for the fallback
+                const style = document.createElement('style');
+                style.textContent = `
+                    .formula-fallback {
+                        font-family: 'Courier New', monospace;
+                        padding: 8px;
+                        background: rgba(0,0,0,0.2);
+                        margin: 8px 0;
+                        white-space: pre-wrap;
+                    }
+                    .formula-inline-fallback {
+                        font-family: 'Courier New', monospace;
+                        background: rgba(0,0,0,0.1);
+                        padding: 0 4px;
+                    }
+                `;
+                document.head.appendChild(style);
+            }
+        }
+        
+        // Hide formula
+        function hideFormula() {
+            document.getElementById('formula-display').style.display = 'none';
+        }
+        
+        // Show explanation modal
+        function showExplanationModal() {
+            document.getElementById('explanation-modal').classList.add('active');
+            
+            // Hide all weight labels when the modal is shown
+            document.querySelectorAll('.weight-label').forEach(label => {
+                label.style.display = 'none';
+            });
+            
+            // Render formulas with MathJax after showing modal
+            if (window.MathJax) {
+                try {
+                    // Get all elements containing math formulas in the modal
+                    const modalContent = document.querySelector('.modal-content');
+                    const formulaElements = modalContent.querySelectorAll('.formula');
+                    
+                    if (typeof MathJax.typesetPromise === 'function') {
+                        MathJax.typesetPromise(Array.from(formulaElements)).catch(function (err) {
+                            console.log('Error typesetting math in modal:', err);
+                        });
+                    } else if (typeof MathJax.typeset === 'function') {
+                        MathJax.typeset(Array.from(formulaElements));
+                    } else if (typeof MathJax.Hub !== 'undefined' && typeof MathJax.Hub.Queue === 'function') {
+                        // For MathJax v2
+                        MathJax.Hub.Queue(["Typeset", MathJax.Hub, modalContent]);
+                    }
+                } catch (err) {
+                    console.log('Error using MathJax for modal formulas:', err);
+                }
+            }
+        }
+        
+        // Hide explanation modal
+        function hideExplanationModal() {
+            document.getElementById('explanation-modal').classList.remove('active');
+            
+            // Restore weight label visibility based on their importance
+            updateWeightLabels();
+        }
+        
+        // Toggle animation
+        function toggleAnimation() {
+            if (isAnimating) {
+                isAnimating = false;
+                document.getElementById('start-btn').textContent = 'Resume Animation';
+                document.getElementById('start-btn').classList.remove('bg-yellow-500', 'hover:bg-yellow-700');
+                document.getElementById('start-btn').classList.add('bg-blue-500', 'hover:bg-blue-700');
+                
+                // Enable step buttons when animation is paused
+                document.getElementById('next-step').disabled = false;
+                document.getElementById('prev-step').disabled = animationStep === 0;
+                manualStepMode = true;
+            } else {
+                // Check if MathJax is fully loaded before starting animation
+                if (window.MathJax && !window.MathJax.isReady) {
+                    console.log('MathJax is still loading. Please wait...');
+                    const notification = document.createElement('div');
+                    notification.textContent = 'Loading math rendering engine...';
+                    notification.style.position = 'fixed';
+                    notification.style.bottom = '20px';
+                    notification.style.left = '50%';
+                    notification.style.transform = 'translateX(-50%)';
+                    notification.style.background = 'rgba(0,0,0,0.7)';
+                    notification.style.color = 'white';
+                    notification.style.padding = '10px 20px';
+                    notification.style.borderRadius = '5px';
+                    notification.style.zIndex = '1000';
+                    document.body.appendChild(notification);
+                    
+                    setTimeout(() => {
+                        document.body.removeChild(notification);
+                        toggleAnimation();
+                    }, 2000);
+                    return;
+                }
+                
+                isAnimating = true;
+                manualStepMode = false;
+                document.getElementById('start-btn').textContent = 'Pause';
+                document.getElementById('start-btn').classList.remove('bg-blue-500', 'hover:bg-blue-700');
+                document.getElementById('start-btn').classList.add('bg-yellow-500', 'hover:bg-yellow-700');
+                
+                // Disable step buttons during animation
+                document.getElementById('next-step').disabled = true;
+                document.getElementById('prev-step').disabled = true;
+                
+                // Reset animation if at the end
+                if (animationStep >= 8) {
+                    resetAnimation();
+                }
+                
+                runAnimation();
+            }
+        }
+        
+        // Create neural network visualization (original function kept for backward compatibility)
+        function createNeuralNetwork() {
+            createCustomNeuralNetwork([4, 3, 2]); // Leaf/Flower network structure
+        }
+        
+        // Add text label to neuron
+        function addNeuronLabel(neuron, text, offset) {
+            // Create canvas for text
+            const canvas = document.createElement('canvas');
+            canvas.width = 128; // Larger canvas for better resolution
+            canvas.height = 64;
+            canvas.className = 'neuron-text-canvas';
+            const ctx = canvas.getContext('2d');
+            
+            // Draw background for better visibility
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Draw border
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(2, 2, canvas.width - 4, canvas.height - 4);
+            
+            // Draw text
+            ctx.fillStyle = 'white';
+            ctx.font = 'bold 30px Arial'; // Larger, bold font
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+            
+            // Create texture
+            const texture = new THREE.CanvasTexture(canvas);
+            
+            // Create sprite
+            const spriteMaterial = new THREE.SpriteMaterial({ 
+                map: texture,
+                transparent: true,
+                opacity: 0.9
+            });
+            const sprite = new THREE.Sprite(spriteMaterial);
+            sprite.scale.set(1.2, 0.6, 1); // Larger scale
+            
+            // Position relative to neuron - increase the offset to avoid overlap
+            sprite.position.copy(neuron.position);
+            sprite.position.add(offset);
+            
+            // Add to scene and store in neuron object for later reference
+            scene.add(sprite);
+            neuron.labelSprite = sprite;
+        }
+        
+        // Sigmoid activation function
+        function sigmoid(x) {
+            return 1 / (1 + Math.exp(-x));
+        }
+        
+        // Derivative of sigmoid
+        function sigmoidDerivative(x) {
+            return x * (1 - x);
+        }
+        
+        // Get color based on layer
+        function getLayerColor(layer) {
+            const colors = [
+                0x3b82f6, // Input (blue)
+                0x10b981, // Hidden 1 (green)
+                0x8b5cf6, // Hidden 2 (purple)
+                0xef4444  // Output (red)
+            ];
+            return colors[Math.min(layer, colors.length - 1)];
+        }
+        
+        // Animation loop
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            
+            // Update neuron and weight labels on each frame
+            updateNeuronLabels();
+            updateWeightLabels();
+            
+            // Make sure neuron label sprites always face the camera
+            scene.children.forEach(child => {
+                if (child instanceof THREE.Sprite) {
+                    child.lookAt(camera.position);
+                }
+            });
+            
+            renderer.render(scene, camera);
+        }
+        
+        // Window resize handler
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+        
+        // Update learning rate display
+        function updateLearningRate() {
+            learningRate = parseFloat(document.getElementById('learning-rate').value);
+            document.getElementById('learning-rate-value').textContent = learningRate.toFixed(2);
+        }
+        
+        // Reset animation
+        function resetAnimation() {
+            // Stop current animation
+            if (animationId) {
+                cancelAnimationFrame(animationId);
+                animationId = null;
+            }
+            
+            isAnimating = false;
+            animationStep = 0;
+            epoch = 0;
+            manualStepMode = true;
+            
+            // Reset button
+            document.getElementById('start-btn').textContent = 'Start Animation';
+            document.getElementById('start-btn').classList.remove('bg-yellow-500', 'hover:bg-yellow-700');
+            document.getElementById('start-btn').classList.add('bg-blue-500', 'hover:bg-blue-700');
+            
+            // Enable/disable step buttons
+            document.getElementById('next-step').disabled = false;
+            document.getElementById('prev-step').disabled = true;
+            
+            // Reset all states
+            resetAnimationState();
+            
+            // Reset training data index
+            trainingData.currentIndex = 0;
+            
+            // Update step display
+            updateStepDisplay();
+        }
+        
+        // Run animation step (original function modified to work with step buttons)
+        function runAnimation() {
+            if (!isAnimating) return;
+            
+            // First execute the current step
+            runSingleAnimationStep(animationStep);
+            
+            // Then update the step counter
+            animationStep++;
+            
+            // Finally update the display
+            updateStepDisplay();
+            
+            // Modified condition: use stepDescriptions.length - 1 instead of stepDescriptions.length
+            if (animationStep >= stepDescriptions.length - 1) {
+                // After the last step completes, wait longer, then reset
+                setTimeout(() => {
+                    if (isAnimating) {
+                        // Switch to the next training sample
+                        trainingData.currentIndex = (trainingData.currentIndex + 1) % trainingData.inputs.length;
+                        if (trainingData.currentIndex === 0) {
+                            epoch++;
+                        }
+                        // Reset step to initial state
+                        animationStep = 0;
+                        
+                        // Ensure state is reset before entering the next training cycle
+                        resetAnimationState();
+                        
+                        // Immediately update input data display
+                        setInputValues();
+                        
+                        // Update step display
+                        updateStepDisplay();
+                        
+                        // Continue with the next animation round
+                        runAnimation();
+                    }
+                }, 2000); // Longer pause at the end of each cycle
+            } else {
+                // Wait before next step
+                setTimeout(() => {
+                    if (isAnimating) {
+                        // Continue animation
+                        runAnimation();
+                    }
+                }, stepDelay);
+            }
+            
+            // After each step update, ensure epoch and Input Data information is up to date
+            if (document.getElementById('epoch-counter')) {
+                document.getElementById('epoch-counter').textContent = `Epoch: ${epoch}`;
+            }
+        }
+        
+        // Step navigation functions
+        function nextStep() {
+            if (animationStep < stepDescriptions.length - 1) {
+                // First increment the step counter
+                animationStep++;
+                
+                // Update display
+                updateStepDisplay();
+                
+                // Then execute the animation for the current step
+                runSingleAnimationStep(animationStep);
+                
+                document.getElementById('prev-step').disabled = false;
+                if (animationStep >= stepDescriptions.length - 1) {
+                    document.getElementById('next-step').disabled = true;
+                }
+            }
+        }
+        
+        function prevStep() {
+            if (animationStep > 0) {
+                animationStep--;
+                updateStepDisplay();
+                
+                // Rerun all steps up to the current one
+                resetAnimationState();
+                for (let i = 0; i <= animationStep; i++) {
+                    runSingleAnimationStep(i);
+                }
+                
+                document.getElementById('next-step').disabled = false;
+                if (animationStep === 0) {
+                    document.getElementById('prev-step').disabled = true;
+                }
+            }
+        }
+        
+        function updateStepDisplay() {
+            // Ensure step counter doesn't exceed maximum value
+            const maxStep = stepDescriptions.length - 1;
+            const currentStep = Math.min(animationStep, maxStep);
+            
+            document.getElementById('current-step').textContent = `Step ${currentStep}/${maxStep}`;
+            
+            // Update epoch display
+            if (document.getElementById('epoch-counter')) {
+                document.getElementById('epoch-counter').textContent = `Epoch: ${epoch}`;
+            } else {
+                // Create epoch counter element
+                const epochCounter = document.createElement('div');
+                epochCounter.id = 'epoch-counter';
+                epochCounter.textContent = `Epoch: ${epoch}`;
+                epochCounter.style.fontSize = '16px';
+                epochCounter.style.marginLeft = '10px';
+                epochCounter.style.fontWeight = 'bold';
+                
+                // Add to the step display area next to the step counter
+                const stepCounter = document.getElementById('current-step');
+                stepCounter.parentNode.insertBefore(epochCounter, stepCounter.nextSibling);
+            }
+            
+            // Update description based on current step
+            if (currentStep < stepDescriptions.length) {
+                const currentDesc = stepDescriptions[currentStep];
+                document.getElementById('step-description').querySelector('h3').textContent = currentDesc.title;
+                
+                // Fix: When going from step 0 to 1, don't override the description-text set in setInputValues
+                // Only update text content in non-step 1 cases, or in step 1 when not set through runSingleAnimationStep
+                if (currentStep !== 1) {
+                    document.getElementById('description-text').textContent = currentDesc.text;
+                    
+                    // If the current step is not 1, but we still need to show current input data and Epoch
+                    if (currentStep > 1) {
+                        // Extract current input data info
+                        const inputData = trainingData.inputs[trainingData.currentIndex];
+                        const rgb = inputData.slice(0, 3).map(v => Math.round(v * 255));
+                        const volume = inputData[3] * 100;
+                        const objectType = trainingData.currentIndex === 0 ? 'Leaf' : 'Flower';
+                        
+                        // Add input data and Epoch info at the end of the step description
+                        const descriptionElem = document.getElementById('description-text');
+                        descriptionElem.innerHTML = descriptionElem.textContent + 
+                            `<br><br>Current input: ${objectType} (RGB: [${rgb.join(', ')}], Volume: ${volume.toFixed(1)}ml). Epoch: ${epoch}`;
+                    }
+                } else {
+                    // For step 1, always ensure setInputValues is called to show the latest input data and epoch
+                    setInputValues();
+                }
+            }
+            
+            // Update connections visibility based on current step
+            updateConnectionsVisibility();
+        }
+        
+        function resetAnimationState() {
+            // Reset neuron values
+            for (const layer of neurons) {
+                for (const neuron of layer) {
+                    neuron.value = 0;
+                    neuron.delta = 0;
+                    neuron.mesh.scale.set(1, 1, 1);
+                    
+                    // Reset color to the default color for this layer
+                    const layerColor = getLayerColor(neuron.layer);
+                    neuron.mesh.material.color.setHex(layerColor);
+                    neuron.mesh.material.emissive.setHex(layerColor);
+                    neuron.mesh.material.emissiveIntensity = 0.2;
+                    
+                    // Hide value label
+                    if (neuron.valueLabel) {
+                        neuron.valueLabel.style.display = 'none';
+                    }
+                }
+            }
+            
+            // Reset connection values
+            for (const connection of connections) {
+                connection.value = 0;
+                connection.delta = 0;
+                connection.mesh.material.color.set(0x4b5563);
+                connection.mesh.material.opacity = 0.5;
+                
+                // Hide weight label
+                if (connection.weightLabel) {
+                    connection.weightLabel.style.display = 'none';
+                }
+            }
+            
+            // Hide formula display
+            hideFormula();
+        }
+        
+        function updateConnectionsVisibility() {
+            // Ensure step counter doesn't exceed maximum value
+            const maxStep = stepDescriptions.length - 1;
+            const currentStep = Math.min(animationStep, maxStep);
+            
+            // Control which connections are visible based on the current step
+            for (let i = 0; i < connections.length; i++) {
+                const connection = connections[i];
+                if (manualStepMode) {
+                    // Different visibility rules for each step
+                    switch(currentStep) {
+                        case 0: // Initial state
+                            // Show all connections with low opacity
+                            connection.mesh.visible = true;
+                            connection.mesh.material.color.set(0x4b5563); // Reset to neutral gray
+                            connection.mesh.material.opacity = 0.2;
+                            // Show weight labels
+                            if (connection.weightLabel) {
+                                connection.weightLabel.style.display = 'block';
+                            }
+                            break;
+                        case 1: // Set input values
+                            // Only show connections from active input neurons
+                            const isFromActiveInput = connection.startNeuron.layer === 0 && connection.startNeuron.value > 0.1;
+                            connection.mesh.visible = true; // Always show but with different opacity
+                            connection.mesh.material.color.set(0x4b5563); // Reset to neutral gray
+                            connection.mesh.material.opacity = isFromActiveInput ? 0.8 : 0.2;
+                            connection.mesh.scale.set(isFromActiveInput ? 1.5 : 1, 1, isFromActiveInput ? 1.5 : 1); // Increase thickness for active input connections
+                            // Show weight labels
+                            if (connection.weightLabel) {
+                                connection.weightLabel.style.display = 'block';
+                            }
+                            break;
+                        case 2: // Forward pass
+                            // Show all connections, but highlight active ones
+                            connection.mesh.visible = true;
+                            
+                            // Reset scale
+                            connection.mesh.scale.set(1, 1, 1);
+                            
+                            if (connection.value !== 0) {
+                                // Active connection with data flowing through
+                                const intensity = Math.min(Math.abs(connection.value), 1);
+                                const color = connection.value > 0 ? 0x00ff00 : 0xff0000; // Green for positive, red for negative
+                                connection.mesh.material.color.setHex(color);
+                                connection.mesh.material.opacity = 0.5 + intensity * 0.5;
+                                
+                                // Increase thickness for connections from input layer
+                                if (connection.startNeuron.layer === 0) {
+                                    connection.mesh.scale.set(1.5 + intensity * 0.5, 1, 1.5 + intensity * 0.5);
+                                }
+                                
+                                // Show weight labels for all connections
+                                if (connection.weightLabel) {
+                                    connection.weightLabel.style.display = 'block';
+                                }
+                            } else {
+                                // Inactive connection
+                                connection.mesh.material.color.set(0x4b5563);
+                                connection.mesh.material.opacity = 0.2;
+                                if (connection.weightLabel) connection.weightLabel.style.display = 'none';
+                            }
+                            break;
+                        case 3: // Error calculation
+                            // Highlight only connections to output layer
+                            connection.mesh.visible = true;
+                            
+                            if (connection.endNeuron.layer === neurons.length - 1) {
+                                // Connections to output layer
+                                connection.mesh.material.opacity = 0.8;
+                                // Color based on error of the output neuron
+                                const error = connection.endNeuron.error || 0;
+                                const color = error < 0 ? 0xff0000 : 0x00ff00;
+                                connection.mesh.material.color.setHex(color);
+                            } else {
+                                // Other connections
+                                connection.mesh.material.color.set(0x4b5563);
+                                connection.mesh.material.opacity = 0.2;
+                            }
+                            
+                            if (connection.weightLabel) connection.weightLabel.style.display = 'block';
+                            break;
+                        case 4: // Output layer deltas
+                            // Similar to error calculation, but focus on delta values
+                            connection.mesh.visible = true;
+                            
+                            if (connection.endNeuron.layer === neurons.length - 1) {
+                                // Connections to output layer
+                                connection.mesh.material.opacity = 0.8;
+                                const delta = connection.endNeuron.delta || 0;
+                                const intensity = Math.min(Math.abs(delta) * 2, 1);
+                                connection.mesh.material.color.setHex(0x9333ea); // Purple for deltas
+                                connection.mesh.material.opacity = 0.5 + intensity * 0.5;
+                            } else {
+                                // Other connections
+                                connection.mesh.material.color.set(0x4b5563);
+                                connection.mesh.material.opacity = 0.2;
+                            }
+                            
+                            if (connection.weightLabel) connection.weightLabel.style.display = 'block';
+                            break;
+                        case 5: // Backpropagate deltas
+                            // Show connections involved in backpropagation
+                            connection.mesh.visible = true;
+                            
+                            // Active connections are those where start or end neuron has non-zero delta
+                            const startDelta = Math.abs(connection.startNeuron.delta || 0);
+                            const endDelta = Math.abs(connection.endNeuron.delta || 0);
+                            const isActive = startDelta > 0.001 || endDelta > 0.001;
+                            
+                            if (isActive) {
+                                // Active in backpropagation
+                                connection.mesh.material.color.setHex(0x9333ea); // Purple for backprop
+                                const intensity = Math.max(startDelta, endDelta);
+                                connection.mesh.material.opacity = 0.5 + Math.min(intensity * 1.5, 0.5);
+                                
+                                // Increase thickness for connections to/from hidden layers
+                                if (connection.startNeuron.layer > 0 || connection.endNeuron.layer > 0) {
+                                    connection.mesh.scale.set(1.5, 1, 1.5);
+                                }
+                                
+                                // Show weight labels for all connections
+                                if (connection.weightLabel) {
+                                    connection.weightLabel.style.display = 'block';
+                                }
+                            } else {
+                                // Inactive in backpropagation
+                                connection.mesh.material.color.set(0x4b5563);
+                                connection.mesh.material.opacity = 0.2;
+                                if (connection.weightLabel) connection.weightLabel.style.display = 'none';
+                            }
+                            break;
+                        case 6: // Update weights
+                            // Show all connections with color indicating weight change
+                            connection.mesh.visible = true;
+                            
+                            if (Math.abs(connection.delta) > 0.0001) {
+                                // Has weight change
+                                const color = connection.delta > 0 ? 0x00ff00 : 0xff0000;
+                                const intensity = Math.min(Math.abs(connection.delta) * 10, 1); // Scale up for visibility
+                                connection.mesh.material.color.setHex(color);
+                                connection.mesh.material.opacity = 0.5 + intensity * 0.5;
+                                
+                                // Increase thickness for connections with significant weight changes
+                                if (Math.abs(connection.delta) > 0.01) {
+                                    connection.mesh.scale.set(1.5, 1, 1.5);
+                                }
+                                
+                                // Show weight labels for all connections
+                                if (connection.weightLabel) {
+                                    connection.weightLabel.style.display = 'block';
+                                }
+                            } else {
+                                // No significant weight change
+                                connection.mesh.material.color.set(0x4b5563);
+                                connection.mesh.material.opacity = 0.2;
+                                if (connection.weightLabel) connection.weightLabel.style.display = 'none';
+                            }
+                            break;
+                        case 7: // Updated network
+                            // Show all connections with colors based on weight
+                            connection.mesh.visible = true;
+                            
+                            // Reset scale
+                            connection.mesh.scale.set(1, 1, 1);
+                            
+                            let weightColor;
+                            if (connection.weight > 0.1) {
+                                weightColor = 0x00ff00; // Green for positive weights
+                            } else if (connection.weight < -0.1) {
+                                weightColor = 0xff0000; // Red for negative weights
+                            } else {
+                                weightColor = 0x4b5563; // Gray for near-zero weights
+                            }
+                            connection.mesh.material.color.setHex(weightColor);
+                            connection.mesh.material.opacity = 0.4 + Math.min(Math.abs(connection.weight), 1) * 0.6;
+                            
+                            // Show all weight labels
+                            if (connection.weightLabel) {
+                                connection.weightLabel.style.display = 'block';
+                            }
+                            break;
+                    }
+                } else {
+                    // When in automatic animation mode, show everything
+                    connection.mesh.visible = true;
+                }
+            }
+        }
+        
+        // Run a single animation step
+        function runSingleAnimationStep(step) {
+            // Ensure step is within valid range
+            const maxStep = stepDescriptions.length - 1;
+            const safeStep = Math.min(Math.max(0, step), maxStep);
+            
+            // Only reset state in Step 0
+            if (safeStep === 0) {
+                resetAnimationState();
+            }
+            
+            switch (safeStep) {
+                case 0: // Reset to initial state
+                    // resetAnimationState() already called above
+                    break;
+                case 1: // Set input values
+                    // Ensure input values are set first
+                    setInputValues();
+                    
+                    // Update Step 1 title display
+                    document.getElementById('step-description').querySelector('h3').textContent = stepDescriptions[safeStep].title;
+                    // Step 1 description text is entirely handled by the setInputValues function, don't override here
+                    break;
+                case 2: // Forward pass
+                    forwardPass();
+                    break;
+                case 3: // Show error
+                    showError();
+                    break;
+                case 4: // Calculate output layer deltas
+                    calculateOutputDeltas();
+                    break;
+                case 5: // Backpropagate deltas
+                    backpropagateDeltas();
+                    break;
+                case 6: // Update weights
+                    updateWeights();
+                    break;
+                case 7: // Show updated network
+                    showUpdatedNetwork();
+                    break;
+            }
+            
+            // Update which connections are visible
+            updateConnectionsVisibility();
+        }
+        
+        // Set input values
+        function setInputValues() {
+            const inputData = trainingData.inputs[trainingData.currentIndex];
+            
+            // Set input neuron values
+            for (let i = 0; i < neurons[0].length; i++) {
+                const value = i < inputData.length ? inputData[i] : 1; // Set to 1 for bias if needed
+                neurons[0][i].value = value;
+                
+                // Visualize input values
+                const scale = 1 + value * 0.5;
+                const emissive = 0.2 + value * 0.8;
+                
+                // Animate the scaling
+                animateNeuronScale(neurons[0][i].mesh, scale, emissive);
+                
+                // Enhanced visual effects: Adjust colors to reflect input value magnitude
+                // Use more vibrant colors for larger values
+                if (i < 3) { // For RGB inputs
+                    // Set corresponding color intensity for RGB inputs
+                    const colors = [
+                        new THREE.Color(0xff0000), // R
+                        new THREE.Color(0x00ff00), // G
+                        new THREE.Color(0x0000ff)  // B
+                    ];
+                    neurons[0][i].mesh.material.emissive = colors[i];
+                    neurons[0][i].mesh.material.emissiveIntensity = 0.2 + value * 0.8;
+                    neurons[0][i].mesh.material.color = colors[i];
+                } else { // For volume input
+                    // Use yellow for volume
+                    const volumeColor = new THREE.Color(0xffff00);
+                    neurons[0][i].mesh.material.emissive = volumeColor;
+                    neurons[0][i].mesh.material.emissiveIntensity = 0.2 + value * 0.8;
+                    neurons[0][i].mesh.material.color = volumeColor;
+                }
+            }
+            
+            // Extract RGB and volume from input data
+            const rgb = inputData.slice(0, 3).map(v => Math.round(v * 255));
+            const volume = inputData[3] * 100;
+            
+            // Determine which object we're showing
+            const objectType = trainingData.currentIndex === 0 ? 'Leaf' : 'Flower';
+            
+            // Build more visible, formatted description text - using HTML tags for formatting
+            const descriptionText = `<strong>Input data</strong>: ${objectType} (RGB: [${rgb.join(', ')}], Volume: ${volume.toFixed(1)}ml)<br><strong>Epoch</strong>: ${epoch}`;
+            
+            // Ensure description text is displayed and prominent - using innerHTML to support HTML tags
+            document.getElementById('description-text').innerHTML = descriptionText;
+            
+            // Immediately update neuron labels to ensure input values are displayed
+            updateNeuronLabels();
+        }
+        
+        // Forward pass
+        function forwardPass() {
+            // Process each layer starting from the first hidden layer
+            for (let l = 1; l < neurons.length; l++) {
+                const currentLayer = neurons[l];
+                const prevLayer = neurons[l - 1];
+                
+                // Calculate neuron values for this layer
+                for (let j = 0; j < currentLayer.length; j++) {
+                    let sum = 0;
+                    
+                    // Get all connections going into this neuron
+                    const incomingConnections = connections.filter(c => c.endNeuron.layer === l && c.endNeuron.index === j);
+                    
+                    // Sum weighted inputs
+                    for (const connection of incomingConnections) {
+                        const inputValue = connection.startNeuron.value;
+                        const weight = connection.weight;
+                        const weightedValue = inputValue * weight;
+                        
+                        connection.value = weightedValue;
+                        sum += weightedValue;
+                        
+                        // Only animate connection in auto mode, manual mode is handled by updateConnectionsVisibility
+                        animateConnection(connection, weightedValue);
+                    }
+                    
+                    // Apply activation function
+                    currentLayer[j].value = sigmoid(sum);
+                    
+                    // Visualize neuron activation
+                    const scale = 1 + currentLayer[j].value * 0.5;
+                    const emissive = 0.2 + currentLayer[j].value * 0.8;
+                    animateNeuronScale(currentLayer[j].mesh, scale, emissive);
+                }
+            }
+            
+            // Show forward pass formula
+            const forwardFormula = `
+                $$z = \\sum_{i} w_i \\times x_i$$
+                $$a = \\sigma(z) = \\frac{1}{1+e^{-z}}$$
+            `;
+            const explanation = "Each neuron computes a weighted sum of its inputs, then applies the sigmoid activation function.";
+            showFormula(forwardFormula, explanation);
+            
+            // Update description
+            document.getElementById('step-description').querySelector('h3').textContent = 'Forward Pass';
+            document.getElementById('description-text').textContent = 
+                'Forward propagation: Each neuron calculates weighted sum of inputs, then applies sigmoid activation function.';
+        }
+        
+        // Show error
+        function showError() {
+            const outputLayer = neurons[neurons.length - 1];
+            const expected = trainingData.expectedOutputs[trainingData.currentIndex];
+            
+            let totalError = 0;
+            
+            // Calculate and visualize error for each output neuron
+            for (let i = 0; i < outputLayer.length; i++) {
+                const actual = outputLayer[i].value;
+                const error = expected[i] - actual;
+                totalError += Math.abs(error);
+                
+                // Store error for backpropagation
+                outputLayer[i].error = error;
+                
+                // Visualize error (red for negative, green for positive)
+                const color = error < 0 ? 0xff0000 : 0x00ff00;
+                const intensity = Math.min(Math.abs(error) * 2, 1);
+                
+                outputLayer[i].mesh.material.emissive.setHex(color);
+                outputLayer[i].mesh.material.emissiveIntensity = 0.2 + intensity * 0.8;
+            }
+            
+            // Show error formula
+            const errorFormula = `
+                $$E = \\frac{1}{2}\\sum_{i} (y_i - a_i)^2$$
+                $$E_i = (y_i - a_i)$$
+            `;
+            const explanation = "The error is calculated as the difference between expected output (y) and actual output (a).";
+            showFormula(errorFormula, explanation);
+            
+            // Update description
+            document.getElementById('step-description').querySelector('h3').textContent = 'Error Calculation';
+            document.getElementById('description-text').textContent = 
+                `Comparing prediction with expected output [${expected.join(', ')}]. Error: ${totalError.toFixed(3)}`;
+        }
+        
+        // Calculate output layer deltas
+        function calculateOutputDeltas() {
+            const outputLayer = neurons[neurons.length - 1];
+            
+            // Calculate delta for each output neuron
+            for (let i = 0; i < outputLayer.length; i++) {
+                const output = outputLayer[i].value;
+                const error = outputLayer[i].error;
+                
+                // Delta = error * derivative of activation function
+                outputLayer[i].delta = error * sigmoidDerivative(output);
+                
+                // Visualize delta (using size)
+                const scale = 1 + Math.abs(outputLayer[i].delta) * 1.5;
+                animateNeuronScale(outputLayer[i].mesh, scale);
+            }
+            
+            // Show output delta formula
+            const deltaFormula = `
+                $$\\delta_{output} = (y - a) \\times a \\times (1 - a)$$
+                $$\\delta_{output} = error \\times \\sigma'(a)$$
+            `;
+            const explanation = "The output layer delta is calculated by multiplying the error by the derivative of the sigmoid function.";
+            showFormula(deltaFormula, explanation);
+            
+            // Update description
+            document.getElementById('step-description').querySelector('h3').textContent = 'Backpropagation';
+            document.getElementById('description-text').textContent = 
+                'Output layer error is multiplied by sigmoid derivative to calculate delta values.';
+        }
+        
+        // Backpropagate deltas
+        function backpropagateDeltas() {
+            // Process each layer from right to left (excluding input and output layers)
+            for (let l = neurons.length - 2; l > 0; l--) {
+                const currentLayer = neurons[l];
+                const nextLayer = neurons[l + 1];
+                
+                // Calculate delta for each neuron in current layer
+                for (let i = 0; i < currentLayer.length; i++) {
+                    let sumDelta = 0;
+                    
+                    // Get all connections from this neuron to the next layer
+                    const outgoingConnections = connections.filter(c => 
+                        c.startNeuron.layer === l && c.startNeuron.index === i);
+                    
+                    // Sum weighted deltas from next layer
+                    for (const connection of outgoingConnections) {
+                        const nextDelta = connection.endNeuron.delta;
+                        const weight = connection.weight;
+                        
+                        sumDelta += nextDelta * weight;
+                        
+                        // Only modify appearance in auto mode
+                        if (!manualStepMode) {
+                            // Visualize backpropagation through connections
+                            connection.mesh.material.color.setHex(0x9333ea); // Purple for backprop
+                            connection.mesh.material.opacity = 0.7;
+                        }
+                    }
+                    
+                    // Calculate delta
+                    const output = currentLayer[i].value;
+                    currentLayer[i].delta = sumDelta * sigmoidDerivative(output);
+                    
+                    // Visualize delta
+                    const scale = 1 + Math.abs(currentLayer[i].delta) * 1.5;
+                    animateNeuronScale(currentLayer[i].mesh, scale);
+                }
+            }
+            
+            // Show hidden delta formula
+            const deltaFormula = `
+                $$\\delta_{hidden} = (\\sum_k w_k \\times \\delta_k) \\times a \\times (1 - a)$$
+                $$\\delta_{hidden} = (\\sum_k w_k \\times \\delta_k) \\times \\sigma'(a)$$
+            `;
+            const explanation = "Hidden layer deltas are calculated by summing the weighted deltas from the next layer, then multiplying by the derivative of the sigmoid function.";
+            showFormula(deltaFormula, explanation);
+            
+            // Update description
+            document.getElementById('description-text').textContent = 
+                'Error deltas propagate backward through the network, calculating delta values for each hidden layer.';
+        }
+        
+        // Update weights
+        function updateWeights() {
+            // Process each connection
+            for (const connection of connections) {
+                const inputValue = connection.startNeuron.value;
+                const delta = connection.endNeuron.delta;
+                
+                // Calculate weight change
+                const weightChange = learningRate * delta * inputValue;
+                connection.delta = weightChange;
+                
+                // Update weight
+                connection.weight += weightChange;
+                
+                // Visualize weight update
+                const color = weightChange > 0 ? 0x00ff00 : 0xff0000; // Green for increase, red for decrease
+                connection.mesh.material.color.setHex(color);
+                connection.mesh.material.opacity = 0.7;
+            }
+            
+            // Show weight update formula
+            const weightFormula = `
+                $$\\Delta w_{ij} = \\eta \\times \\delta_j \\times a_i$$
+                $$w_{ij,new} = w_{ij,old} + \\Delta w_{ij}$$
+            `;
+            const explanation = "Weights are updated based on the learning rate (η), the delta of the receiving neuron, and the output of the sending neuron.";
+            showFormula(weightFormula, explanation);
+            
+            // Update description
+            document.getElementById('description-text').textContent = 
+                `Weights are updated: new weight = old weight + (learning rate ${learningRate} × delta × input)`;
+        }
+        
+        // Show updated network
+        function showUpdatedNetwork() {
+            // Reset neuron visualization
+            for (const layer of neurons) {
+                for (const neuron of layer) {
+                    const scale = 1 + neuron.value * 0.5;
+                    const emissive = 0.2 + neuron.value * 0.8;
+                    animateNeuronScale(neuron.mesh, scale, emissive);
+                    
+                    // Reset color to layer color
+                    neuron.mesh.material.emissive.setHex(getLayerColor(neuron.layer));
+                }
+            }
+            
+            // Reset connection visualization based on weight
+            for (const connection of connections) {
+                // Weight colors: negative = red, positive = green, near zero = gray
+                let color;
+                if (connection.weight > 0.1) {
+                    color = 0x00ff00; // Green for positive weights
+                } else if (connection.weight < -0.1) {
+                    color = 0xff0000; // Red for negative weights
+                } else {
+                    color = 0x4b5563; // Gray for near-zero weights
+                }
+                
+                connection.mesh.material.color.setHex(color);
+                connection.mesh.material.opacity = 0.3 + Math.min(Math.abs(connection.weight), 1) * 0.7;
+            }
+            
+            // Hide formula display
+            hideFormula();
+            
+            // Update description
+            document.getElementById('step-description').querySelector('h3').textContent = 'Updated Network';
+            document.getElementById('description-text').textContent = 
+                'The network has been updated with new weights. Ready for next training iteration.';
+        }
+        
+        // Animate neuron scale change
+        function animateNeuronScale(neuronMesh, targetScale, emissiveIntensity = null) {
+            // Create a simple animation for scaling
+            const startScale = neuronMesh.scale.x;
+            const scaleStep = (targetScale - startScale) / 10;
+            
+            let step = 0;
+            function animateStep() {
+                if (step < 10) {
+                    const newScale = startScale + scaleStep * step;
+                    neuronMesh.scale.set(newScale, newScale, newScale);
+                    
+                    if (emissiveIntensity !== null) {
+                        const startEmissive = neuronMesh.material.emissiveIntensity;
+                        const emissiveStep = (emissiveIntensity - startEmissive) / 10;
+                        neuronMesh.material.emissiveIntensity = startEmissive + emissiveStep * step;
+                    }
+                    
+                    step++;
+                    requestAnimationFrame(animateStep);
+                }
+            }
+            
+            animateStep();
+        }
+        
+        // Animate connection (this function needs to be fixed to not interfere with step control)
+        function animateConnection(connection, value) {
+            // Only modify connection in auto animation mode
+            if (!manualStepMode) {
+                const intensity = Math.min(Math.abs(value), 1);
+                const color = value > 0 ? 0x00ff00 : 0xff0000; // Green for positive, red for negative
+                
+                connection.mesh.material.color.setHex(color);
+                connection.mesh.material.opacity = 0.3 + intensity * 0.7;
+                
+                // Scale the connection thickness based on the value but only radially
+                const scale = 0.5 + Math.abs(value) * 1.5;
+                connection.mesh.scale.set(scale, 1, scale);
+            }
+            // In manual step mode, don't modify - let updateConnectionsVisibility handle it
+        }
+        
+        // Create neural network with custom layer sizes
+        function createCustomNeuralNetwork(customLayerSizes) {
+            // Clear existing network
+            neurons = [];
+            connections = [];
+            
+            // Remove existing meshes from scene
+            const existingNeurons = scene.children.filter(child => child instanceof THREE.Mesh && child.geometry instanceof THREE.SphereGeometry);
+            const existingConnections = scene.children.filter(child => 
+                (child instanceof THREE.Line) || 
+                (child instanceof THREE.Mesh && child.geometry instanceof THREE.TubeGeometry));
+            const existingSprites = scene.children.filter(child => child instanceof THREE.Sprite);
+            
+            for (const neuron of existingNeurons) {
+                scene.remove(neuron);
+            }
+            
+            for (const connection of existingConnections) {
+                scene.remove(connection);
+            }
+            
+            for (const sprite of existingSprites) {
+                scene.remove(sprite);
+            }
+            
+            // Calculate total width of the network
+            const totalWidth = (customLayerSizes.length - 1) * layerDistance;
+            const startX = -totalWidth / 2;
+            
+            // Create neurons for each layer
+            for (let l = 0; l < customLayerSizes.length; l++) {
+                const layerSize = customLayerSizes[l];
+                const x = startX + l * layerDistance;
+                
+                const layerNeurons = [];
+                
+                // Calculate starting y position to center the layer
+                const startY = -((layerSize - 1) * neuronDistance) / 2;
+                
+                for (let n = 0; n < layerSize; n++) {
+                    const y = startY + n * neuronDistance;
+                    
+                    // Create neuron (sphere)
+                    const geometry = new THREE.SphereGeometry(0.35, 32, 32); // Slightly larger neurons
+                    const material = new THREE.MeshPhongMaterial({ 
+                        color: getLayerColor(l),
+                        emissive: getLayerColor(l),
+                        emissiveIntensity: 0.2,
+                        shininess: 30
+                    });
+                    
+                    const neuron = new THREE.Mesh(geometry, material);
+                    neuron.position.set(x, y, 0);
+                    scene.add(neuron);
+                    
+                    // Add labels for neurons with larger offsets to avoid overlap
+                    if (l === 0 && n < 3) {
+                        // RGB inputs - move labels more to the left
+                        const labels = ['R', 'G', 'B'];
+                        addNeuronLabel(neuron, labels[n], new THREE.Vector3(-1.0, 0, 0));
+                    } else if (l === 0 && n === 3) {
+                        // Volume input - move label more to the left
+                        addNeuronLabel(neuron, "Vol", new THREE.Vector3(-1.0, 0, 0));
+                    } else if (l === customLayerSizes.length - 1) {
+                        // Output labels - move labels more to the right
+                        const labels = ['Leaf', 'Flower'];
+                        addNeuronLabel(neuron, labels[n], new THREE.Vector3(1.0, 0, 0));
+                    }
+                    
+                    // Store neuron data
+                    layerNeurons.push({
+                        mesh: neuron,
+                        position: new THREE.Vector3(x, y, 0),
+                        value: 0,
+                        delta: 0,
+                        layer: l,
+                        index: n
+                    });
+                }
+                
+                neurons.push(layerNeurons);
+                
+                // Connect to previous layer
+                if (l > 0) {
+                    const prevLayer = neurons[l - 1];
+                    const currentLayer = neurons[l];
+                    
+                    // Create connections between all neurons in adjacent layers
+                    for (let i = 0; i < prevLayer.length; i++) {
+                        for (let j = 0; j < currentLayer.length; j++) {
+                            const startPoint = prevLayer[i].position;
+                            const endPoint = currentLayer[j].position;
+                            
+                            // Create a thicker line for better visibility using cylinder geometry
+                            const direction = new THREE.Vector3().subVectors(endPoint, startPoint);
+                            const length = direction.length();
+                            
+                            // Create normalized direction vector
+                            direction.normalize();
+                            
+                            // Calculate rotation from up vector to direction
+                            const quaternion = new THREE.Quaternion();
+                            quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction);
+                            
+                            // Create cylinder
+                            const cylinderGeometry = new THREE.CylinderGeometry(0.05, 0.05, length, 12); // Thicker connections
+                            const material = new THREE.MeshPhongMaterial({ 
+                                color: 0x4b5563,
+                                transparent: true,
+                                opacity: 0.5,
+                                shininess: 30,
+                                emissive: 0x000000
+                            });
+                            
+                            const cylinder = new THREE.Mesh(cylinderGeometry, material);
+                            
+                            // Position and rotate cylinder
+                            cylinder.applyQuaternion(quaternion);
+                            cylinder.position.copy(startPoint).add(direction.multiplyScalar(length / 2));
+                            
+                            scene.add(cylinder);
+                            
+                            // Store connection data
+                            connections.push({
+                                mesh: cylinder,
+                                startNeuron: prevLayer[i],
+                                endNeuron: currentLayer[j],
+                                weight: Math.random() * 0.8 - 0.4, // Random initial weight
+                                value: 0,
+                                delta: 0
+                            });
+                        }
+                    }
+                }
+            }
+            
+            // Initialize step display
+            updateStepDisplay();
+        }
+        
+        // Set up Leaf/Flower classification data
+        function setupLeafFlowerData() {
+            trainingData = {
+                inputs: [
+                    [32/255, 107/255, 56/255, 11.2/100], // Leaf: RGB normalized + volume normalized
+                    [212/255, 170/255, 36/255, 65.8/100]  // Sunflower: RGB normalized + volume normalized
+                ],
+                expectedOutputs: [
+                    [1, 0], // Output for Leaf
+                    [0, 1]  // Output for Flower
+                ],
+                currentIndex: 0
+            };
+        }
+        
+        // Show activation function visualization
+        function showActivationFunction() {
+            document.getElementById('activation-viz').style.display = 'block';
+            drawActivationFunction();
+        }
+        
+        // Hide activation function visualization
+        function hideActivationFunction() {
+            document.getElementById('activation-viz').style.display = 'none';
+        }
+        
+        // Setup activation function canvas
+        function setupActivationCanvas() {
+            const canvas = document.getElementById('activation-canvas');
+            // Set canvas size according to container dimensions
+            const container = document.getElementById('activation-viz');
+            // Subtract padding
+            canvas.width = 410; // 450 - 40 (left and right padding)
+            canvas.height = 310; // 350 - 40 (top and bottom padding + space for title)
+        }
+        
+        // Draw activation function graph
+        function drawActivationFunction() {
+            const canvas = document.getElementById('activation-canvas');
+            const ctx = canvas.getContext('2d');
+            const width = canvas.width;
+            const height = canvas.height;
+            
+            // Clear canvas
+            ctx.clearRect(0, 0, width, height);
+            
+            // Set background
+            ctx.fillStyle = '#1f2937';
+            ctx.fillRect(0, 0, width, height);
+            
+            // Draw axes
+            ctx.strokeStyle = '#6b7280';
+            ctx.lineWidth = 1;
+            
+            // X axis
+            ctx.beginPath();
+            ctx.moveTo(0, height / 2);
+            ctx.lineTo(width, height / 2);
+            ctx.stroke();
+            
+            // Y axis
+            ctx.beginPath();
+            ctx.moveTo(width / 2, 0);
+            ctx.lineTo(width / 2, height);
+            ctx.stroke();
+            
+            // Add grid lines for better readability
+            ctx.strokeStyle = 'rgba(107, 114, 128, 0.2)';
+            ctx.lineWidth = 0.5;
+            
+            // Horizontal grid lines
+            for (let y = 0; y < height; y += height / 10) {
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(width, y);
+                ctx.stroke();
+            }
+            
+            // Vertical grid lines
+            for (let x = 0; x < width; x += width / 20) {
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, height);
+                ctx.stroke();
+            }
+            
+            // Draw sigmoid function
+            ctx.strokeStyle = '#10b981';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            
+            for (let x = -10; x <= 10; x += 0.1) {
+                const graphX = (x + 10) * (width / 20);
+                const y = sigmoid(x);
+                const graphY = height - y * height;
+                
+                if (x === -10) {
+                    ctx.moveTo(graphX, graphY);
+                } else {
+                    ctx.lineTo(graphX, graphY);
+                }
+            }
+            
+            ctx.stroke();
+            
+            // Draw sigmoid derivative
+            ctx.strokeStyle = '#8b5cf6';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            
+            for (let x = -10; x <= 10; x += 0.1) {
+                const graphX = (x + 10) * (width / 20);
+                const y = sigmoid(x) * (1 - sigmoid(x));
+                const graphY = height - y * height * 4; // Scale up for better visibility
+                
+                if (x === -10) {
+                    ctx.moveTo(graphX, graphY);
+                } else {
+                    ctx.lineTo(graphX, graphY);
+                }
+            }
+            
+            ctx.stroke();
+            
+            // Add labels
+            ctx.fillStyle = 'white';
+            ctx.font = '12px Arial';
+            
+            // X-axis labels
+            ctx.fillText('-10', 5, height / 2 + 15);
+            ctx.fillText('0', width / 2 + 5, height / 2 + 15);
+            ctx.fillText('10', width - 20, height / 2 + 15);
+            
+            // Y-axis labels
+            ctx.fillText('1', width / 2 + 5, 15);
+            ctx.fillText('0.5', width / 2 + 5, height / 2 - 5);
+            ctx.fillText('0', width / 2 + 5, height - 5);
+            
+            // Function labels
+            ctx.fillStyle = '#10b981';
+            ctx.fillText('Sigmoid: σ(x) = 1/(1+e^(-x))', 10, 20);
+            
+            ctx.fillStyle = '#8b5cf6';
+            ctx.fillText('Derivative: σ\'(x) = σ(x)(1-σ(x))', 10, 40);
+            
+            // Draw example points
+            // Input = 0 (midpoint)
+            const midX = width / 2;
+            const midY = height / 2;
+            ctx.fillStyle = 'red';
+            ctx.beginPath();
+            ctx.arc(midX, midY, 4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillText('σ(0) = 0.5', midX + 10, midY);
+            
+            // Input = 2 (positive example)
+            const posX = (2 + 10) * (width / 20);
+            const posY = height - sigmoid(2) * height;
+            ctx.fillStyle = 'orange';
+            ctx.beginPath();
+            ctx.arc(posX, posY, 4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillText(`σ(2) ≈ ${sigmoid(2).toFixed(2)}`, posX + 5, posY - 10);
+            
+            // Input = -2 (negative example)
+            const negX = (-2 + 10) * (width / 20);
+            const negY = height - sigmoid(-2) * height;
+            ctx.fillStyle = 'yellow';
+            ctx.beginPath();
+            ctx.arc(negX, negY, 4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillText(`σ(-2) ≈ ${sigmoid(-2).toFixed(2)}`, negX - 70, negY);
+        }
+        
+        // Initialize the scene when the page loads
+        window.onload = init;
+    </script>
+</body>
+</html>

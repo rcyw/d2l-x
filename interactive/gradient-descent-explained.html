@@ -1,0 +1,936 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Gradient Descent, Explained — Interactive Guide</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.132.2/build/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.132.2/examples/js/controls/OrbitControls.js"></script>
+    <script>
+      window.MathJax = {
+        tex: {
+          inlineMath: [
+            ["$", "$"],
+            ["\\(", "\\)"],
+          ],
+          displayMath: [
+            ["$$", "$$"],
+            ["\\[", "\\]"],
+          ],
+        },
+        svg: { fontCache: "global" },
+      };
+    </script>
+    <script
+      id="MathJax-script"
+      async
+      src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"
+    ></script>
+    <style>
+      html {
+        scroll-behavior: smooth;
+      }
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          "Helvetica Neue", Arial, sans-serif;
+      }
+      .canvas-container canvas {
+        display: block;
+        border-radius: 0.75rem;
+      }
+      .hud-value {
+        font-variant-numeric: tabular-nums;
+      }
+      .control-btn {
+        padding: 0.375rem 0.75rem;
+        border-radius: 0.375rem;
+        font-size: 0.875rem;
+        font-weight: 500;
+        border: 1px solid #cbd5e1;
+        background: #ffffff;
+        color: #334155;
+        cursor: pointer;
+        transition: border-color 0.15s, color 0.15s, background 0.15s;
+      }
+      .control-btn:hover {
+        border-color: #6366f1;
+        color: #4f46e5;
+      }
+      .control-btn.active {
+        background: #4f46e5;
+        color: #ffffff;
+        border-color: #4f46e5;
+      }
+      .control-btn.primary {
+        background: #4f46e5;
+        color: #ffffff;
+        border-color: #4f46e5;
+      }
+      .control-btn.primary:hover {
+        background: #4338ca;
+        color: #ffffff;
+      }
+    </style>
+  </head>
+  <body class="bg-slate-50 text-slate-800">
+    <!-- ===== Navigation ===== -->
+    <nav
+      class="sticky top-0 z-50 bg-white/90 backdrop-blur border-b border-slate-200"
+    >
+      <div
+        class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between"
+      >
+        <span class="font-bold text-slate-900">Gradient Descent, Explained</span>
+        <div class="hidden sm:flex gap-5 text-sm text-slate-600">
+          <a href="#intuition" class="hover:text-indigo-600">Intuition</a>
+          <a href="#math" class="hover:text-indigo-600">The Math</a>
+          <a href="#playground" class="hover:text-indigo-600">Playground</a>
+          <a href="#learning-rate" class="hover:text-indigo-600"
+            >Learning Rate</a
+          >
+          <a href="#challenges" class="hover:text-indigo-600">Challenges</a>
+        </div>
+        <a
+          href="index.html"
+          class="text-sm text-indigo-600 hover:underline shrink-0"
+          >&larr; All demos</a
+        >
+      </div>
+    </nav>
+
+    <!-- ===== Hero ===== -->
+    <header class="max-w-5xl mx-auto px-4 pt-14 pb-10 text-center">
+      <p class="text-indigo-600 font-semibold tracking-wide uppercase text-sm">
+        Optimization &middot; Interactive Guide
+      </p>
+      <h1 class="text-4xl sm:text-5xl font-extrabold text-slate-900 mt-3">
+        Gradient Descent
+      </h1>
+      <p class="mt-4 text-lg text-slate-600 max-w-2xl mx-auto">
+        The algorithm that teaches neural networks to learn. Scroll from the
+        big idea to the math, then play with it in 3D.
+      </p>
+      <a
+        href="#playground"
+        class="inline-block mt-6 px-6 py-2.5 bg-indigo-600 text-white rounded-lg font-medium hover:bg-indigo-700 transition-colors"
+      >
+        Jump to the playground
+      </a>
+    </header>
+
+    <main class="max-w-5xl mx-auto px-4 pb-20 space-y-20">
+      <!-- ===== Section 1: Intuition ===== -->
+      <section id="intuition" class="scroll-mt-24">
+        <h2 class="text-2xl font-bold text-slate-900 mb-2">
+          1. The Big Idea
+        </h2>
+        <p class="text-slate-600 mb-6 max-w-3xl">
+          Training a model means finding the parameter values that make the
+          <strong>loss function</strong> — a measure of prediction error — as
+          small as possible. Gradient descent solves this the way a hiker
+          descends a mountain in thick fog.
+        </p>
+        <div class="grid sm:grid-cols-3 gap-4">
+          <div class="bg-white rounded-xl border border-slate-200 p-5">
+            <p class="text-3xl mb-2">&#127956;&#65039;</p>
+            <h3 class="font-semibold text-slate-900 mb-1">
+              The landscape is the loss
+            </h3>
+            <p class="text-sm text-slate-600">
+              Your altitude is the loss value $J(\theta)$; your GPS coordinates
+              are the parameters $\theta$. Lower ground means a better model.
+            </p>
+          </div>
+          <div class="bg-white rounded-xl border border-slate-200 p-5">
+            <p class="text-3xl mb-2">&#129462;</p>
+            <h3 class="font-semibold text-slate-900 mb-1">
+              Feel the slope underfoot
+            </h3>
+            <p class="text-sm text-slate-600">
+              In the fog you can't see the valley, but you can feel which way
+              is steepest downhill. That local slope is the
+              <strong>gradient</strong>.
+            </p>
+          </div>
+          <div class="bg-white rounded-xl border border-slate-200 p-5">
+            <p class="text-3xl mb-2">&#128270;</p>
+            <h3 class="font-semibold text-slate-900 mb-1">
+              Step, repeat, arrive
+            </h3>
+            <p class="text-sm text-slate-600">
+              Take a small step in the steepest downhill direction, re-feel the
+              slope, and repeat. Each step lands you on lower ground until the
+              terrain flattens out.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== Section 2: Math ===== -->
+      <section id="math" class="scroll-mt-24">
+        <h2 class="text-2xl font-bold text-slate-900 mb-2">2. The Math</h2>
+        <p class="text-slate-600 mb-6 max-w-3xl">
+          The gradient $\nabla J(\theta)$ collects the partial derivatives of
+          the loss with respect to every parameter. It points in the direction
+          of <em>steepest increase</em> — so we move against it:
+        </p>
+        <div
+          class="bg-indigo-50 border border-indigo-100 rounded-xl p-6 mb-6 overflow-x-auto"
+        >
+          <p class="text-center text-lg">
+            $$\theta_{t+1} = \theta_t - \eta \, \nabla J(\theta_t), \qquad
+            \nabla J(\theta) = \left[ \frac{\partial J}{\partial \theta_1},\;
+            \frac{\partial J}{\partial \theta_2},\; \dots,\;
+            \frac{\partial J}{\partial \theta_n} \right]^T$$
+          </p>
+          <p class="text-center text-sm text-slate-600 mt-2">
+            $\eta$ (eta) is the <strong>learning rate</strong> — the step size.
+          </p>
+        </div>
+        <div class="grid sm:grid-cols-2 gap-4">
+          <div class="bg-white rounded-xl border border-slate-200 p-5">
+            <h3 class="font-semibold text-slate-900 mb-2">
+              A worked example
+            </h3>
+            <p class="text-sm text-slate-600">
+              Let $J(\theta) = \theta_1^2 + \theta_2^2$. Then
+              $\nabla J(\theta) = [2\theta_1,\, 2\theta_2]^T$. Starting at
+              $\theta_t = [3, 4]^T$ with $\eta = 0.1$:
+            </p>
+            <p class="text-sm text-slate-700 mt-2 overflow-x-auto">
+              $$\theta_{t+1} = [3, 4]^T - 0.1 \cdot [6, 8]^T = [2.4, 3.2]^T$$
+            </p>
+            <p class="text-sm text-slate-600 mt-2">
+              The loss drops from $3^2 + 4^2 = 25$ to $2.4^2 + 3.2^2 = 16$ —
+              one step closer to the minimum at the origin.
+            </p>
+          </div>
+          <div class="bg-white rounded-xl border border-slate-200 p-5">
+            <h3 class="font-semibold text-slate-900 mb-2">
+              Why the negative gradient?
+            </h3>
+            <p class="text-sm text-slate-600">
+              The gradient is built from partial derivatives, and each partial
+              derivative tells you how fast the loss grows when you nudge that
+              parameter. Flipping the sign therefore gives the direction of
+              fastest <em>decrease</em>. Formally, for a small step the loss
+              changes by
+            </p>
+            <p class="text-sm text-slate-700 mt-2 overflow-x-auto">
+              $$\Delta J \approx \nabla J(\theta)^T \Delta\theta =
+              -\eta \, \lVert \nabla J(\theta) \rVert^2 \le 0$$
+            </p>
+            <p class="text-sm text-slate-600 mt-2">
+              so a small enough step is guaranteed to lower the loss.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== Section 3: Playground ===== -->
+      <section id="playground" class="scroll-mt-24">
+        <h2 class="text-2xl font-bold text-slate-900 mb-2">
+          3. The Playground
+        </h2>
+        <p class="text-slate-600 mb-6 max-w-3xl">
+          Below is the loss surface $J(x, y) = x^2 + y^2$ — the same bowl from
+          the worked example. Pick a starting point and a learning rate, then
+          press <strong>Play</strong> and watch gradient descent roll the ball
+          downhill. Drag to rotate, scroll to zoom.
+        </p>
+
+        <div class="grid lg:grid-cols-3 gap-4">
+          <!-- 3D view -->
+          <div
+            class="lg:col-span-2 bg-white rounded-xl border border-slate-200 p-3"
+          >
+            <div
+              id="scene-container"
+              class="canvas-container w-full"
+              style="height: 420px"
+            ></div>
+            <p class="text-xs text-slate-400 mt-2 px-1">
+              The amber arrow shows the descent direction
+              $-\nabla J$ at the current point; its length is proportional to
+              the gradient magnitude.
+            </p>
+          </div>
+
+          <!-- 2D contour + HUD -->
+          <div class="space-y-4">
+            <div class="bg-white rounded-xl border border-slate-200 p-3">
+              <p
+                class="text-xs font-semibold text-slate-500 uppercase tracking-wide px-1 mb-2"
+              >
+                Top-down contour view
+              </p>
+              <canvas
+                id="contour-canvas"
+                width="300"
+                height="300"
+                class="w-full rounded-lg border border-slate-100"
+              ></canvas>
+            </div>
+            <div class="bg-white rounded-xl border border-slate-200 p-4">
+              <div class="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+                <span class="text-slate-500">Step</span>
+                <span id="hud-step" class="hud-value text-right font-medium"
+                  >0</span
+                >
+                <span class="text-slate-500">Position $(x, y)$</span>
+                <span id="hud-pos" class="hud-value text-right font-medium"
+                  >(3.00, 3.00)</span
+                >
+                <span class="text-slate-500">Loss $J(x,y)$</span>
+                <span id="hud-loss" class="hud-value text-right font-medium"
+                  >18.00</span
+                >
+                <span class="text-slate-500"
+                  >$\lVert \nabla J \rVert$</span
+                >
+                <span id="hud-grad" class="hud-value text-right font-medium"
+                  >8.49</span
+                >
+                <span class="text-slate-500">Status</span>
+                <span
+                  id="hud-status"
+                  class="text-right font-semibold text-slate-700"
+                  >Ready</span
+                >
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Controls -->
+        <div
+          class="mt-4 bg-white rounded-xl border border-slate-200 p-5 space-y-5"
+        >
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <label
+                for="lr-slider"
+                class="text-sm font-semibold text-slate-700"
+                >Learning rate $\eta$</label
+              >
+              <span
+                id="lr-value"
+                class="hud-value text-sm font-bold text-indigo-600"
+                >0.20</span
+              >
+            </div>
+            <input
+              id="lr-slider"
+              type="range"
+              min="0.01"
+              max="1.1"
+              step="0.01"
+              value="0.2"
+              class="w-full accent-indigo-600"
+            />
+            <div class="flex flex-wrap gap-2 mt-3">
+              <button class="control-btn" data-lr="0.02">
+                Too small ($\eta = 0.02$)
+              </button>
+              <button class="control-btn" data-lr="0.2">
+                Just right ($\eta = 0.2$)
+              </button>
+              <button class="control-btn" data-lr="1.05">
+                Too large ($\eta = 1.05$)
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <p class="text-sm font-semibold text-slate-700 mb-2">
+              Starting point $(x_0, y_0)$
+            </p>
+            <div class="flex flex-wrap gap-2">
+              <button class="control-btn start-btn active" data-x="3" data-y="3">
+                $(3, 3)$
+              </button>
+              <button class="control-btn start-btn" data-x="-3.5" data-y="1.5">
+                $(-3.5, 1.5)$
+              </button>
+              <button class="control-btn start-btn" data-x="1" data-y="-3.5">
+                $(1, -3.5)$
+              </button>
+              <button class="control-btn" id="random-start">Random</button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-2 pt-1">
+            <button id="play-btn" class="control-btn primary">
+              &#9654; Play
+            </button>
+            <button id="step-btn" class="control-btn">Step &rarr;</button>
+            <button id="reset-btn" class="control-btn">Reset</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== Section 4: Learning rate ===== -->
+      <section id="learning-rate" class="scroll-mt-24">
+        <h2 class="text-2xl font-bold text-slate-900 mb-2">
+          4. The Learning Rate Is Everything
+        </h2>
+        <p class="text-slate-600 mb-6 max-w-3xl">
+          Try all three presets in the playground above. The same algorithm,
+          the same surface — three completely different fates:
+        </p>
+        <div class="grid sm:grid-cols-3 gap-4">
+          <div class="bg-white rounded-xl border border-slate-200 p-5">
+            <h3 class="font-semibold text-slate-900 mb-1">
+              $\eta$ too small
+            </h3>
+            <p class="text-sm text-slate-600">
+              Every step is tiny, so progress crawls. It will get there
+              eventually — but training a real network with millions of
+              parameters this way could take forever.
+            </p>
+          </div>
+          <div class="bg-white rounded-xl border border-slate-200 p-5">
+            <h3 class="font-semibold text-slate-900 mb-1">$\eta$ just right</h3>
+            <p class="text-sm text-slate-600">
+              Steps shrink naturally as the gradient flattens near the minimum,
+              and the ball settles smoothly into the bottom of the bowl.
+            </p>
+          </div>
+          <div class="bg-white rounded-xl border border-slate-200 p-5">
+            <h3 class="font-semibold text-slate-900 mb-1">$\eta$ too large</h3>
+            <p class="text-sm text-slate-600">
+              Each step overshoots the valley and lands higher on the opposite
+              wall. The loss grows without bound — the run
+              <strong>diverges</strong>.
+            </p>
+          </div>
+        </div>
+        <p class="text-slate-600 mt-4 max-w-3xl text-sm">
+          For the quadratic $J(x, y) = x^2 + y^2$ this is exact: one update
+          multiplies each coordinate by $(1 - 2\eta)$. Convergence requires
+          $|1 - 2\eta| &lt; 1$, i.e. $0 &lt; \eta &lt; 1$ — which is exactly
+          why $\eta = 1.05$ blows up in the playground.
+        </p>
+      </section>
+
+      <!-- ===== Section 5: Challenges ===== -->
+      <section id="challenges" class="scroll-mt-24">
+        <h2 class="text-2xl font-bold text-slate-900 mb-2">
+          5. Where It Gets Hard
+        </h2>
+        <p class="text-slate-600 mb-6 max-w-3xl">
+          A perfect bowl is the friendliest possible landscape. Real loss
+          surfaces are far messier:
+        </p>
+        <div class="grid sm:grid-cols-3 gap-4">
+          <div class="bg-white rounded-xl border border-slate-200 p-5">
+            <h3 class="font-semibold text-slate-900 mb-1">Local minima</h3>
+            <p class="text-sm text-slate-600">
+              Valleys that are lower than their surroundings but not the
+              lowest point overall. Gradient descent only knows the local
+              slope, so it can settle in the wrong valley.
+            </p>
+          </div>
+          <div class="bg-white rounded-xl border border-slate-200 p-5">
+            <h3 class="font-semibold text-slate-900 mb-1">Saddle points</h3>
+            <p class="text-sm text-slate-600">
+              Points that curve up in one direction and down in another, with
+              a near-zero gradient. In high dimensions these are far more
+              common than true local minima.
+            </p>
+          </div>
+          <div class="bg-white rounded-xl border border-slate-200 p-5">
+            <h3 class="font-semibold text-slate-900 mb-1">
+              Narrow ravines
+            </h3>
+            <p class="text-sm text-slate-600">
+              Valleys much steeper in one direction than another make the
+              trajectory zig-zag, forcing a small learning rate and slow
+              progress.
+            </p>
+          </div>
+        </div>
+        <p class="text-slate-600 mt-6 max-w-3xl">
+          These challenges motivate the optimizer family used in practice:
+          <strong>momentum</strong> smooths the zig-zag, <strong>AdaGrad /
+          RMSProp</strong> adapt per-parameter step sizes, and
+          <strong>Adam</strong> combines both ideas. See the companion notes
+          for details.
+        </p>
+      </section>
+    </main>
+
+    <footer class="border-t border-slate-200 bg-white">
+      <div
+        class="max-w-5xl mx-auto px-4 py-6 text-sm text-slate-500 flex flex-wrap items-center justify-between gap-2"
+      >
+        <span>
+          Companion notes:
+          <a
+            href="../optimization/gradient-descent.md"
+            class="text-indigo-600 hover:underline"
+            >optimization/gradient-descent.md</a
+          >
+        </span>
+        <a href="index.html" class="text-indigo-600 hover:underline"
+          >&larr; Back to all interactive demos</a
+        >
+      </div>
+    </footer>
+
+    <script>
+      // ============================================================
+      // Loss function and gradient descent math
+      // ============================================================
+      const f = (x, y) => x * x + y * y;
+      const grad = (x, y) => [2 * x, 2 * y];
+      const BOUND = 6.5; // trajectory is cut off beyond this radius
+      const CONVERGE_EPS = 1e-3;
+
+      // Map surface coordinates (x, y) to world space.
+      // The surface mesh is rotated -90 deg about X, so world = (x, f, -y).
+      // Heights are squashed for a friendlier camera framing.
+      const HEIGHT_SCALE = 0.15;
+      function toWorld(px, py, lift = 0) {
+        return new THREE.Vector3(px, f(px, py) * HEIGHT_SCALE + lift, -py);
+      }
+
+      function computeTrajectory(x0, y0, lr, maxSteps = 400) {
+        const pts = [[x0, y0]];
+        let x = x0,
+          y = y0,
+          diverged = false,
+          converged = false;
+        for (let i = 0; i < maxSteps; i++) {
+          const g = grad(x, y);
+          if (Math.hypot(g[0], g[1]) < CONVERGE_EPS) {
+            converged = true;
+            break;
+          }
+          x -= lr * g[0];
+          y -= lr * g[1];
+          if (
+            !isFinite(x) ||
+            !isFinite(y) ||
+            Math.abs(x) > BOUND ||
+            Math.abs(y) > BOUND
+          ) {
+            diverged = true;
+            break;
+          }
+          pts.push([x, y]);
+        }
+        return { pts, diverged, converged };
+      }
+
+      // ============================================================
+      // Three.js scene
+      // ============================================================
+      const container = document.getElementById("scene-container");
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0xf8fafc);
+
+      const camera = new THREE.PerspectiveCamera(
+        45,
+        container.clientWidth / container.clientHeight,
+        0.1,
+        200
+      );
+      camera.position.set(8.5, 6, 11);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(container.clientWidth, container.clientHeight);
+      renderer.setPixelRatio(window.devicePixelRatio);
+      container.appendChild(renderer.domElement);
+
+      const controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.target.set(0, 1, 0);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.08;
+      controls.update();
+
+      scene.add(new THREE.AmbientLight(0xffffff, 0.65));
+      const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+      dirLight.position.set(6, 10, 4);
+      scene.add(dirLight);
+
+      // --- Loss surface: z = x^2 + y^2 over [-4, 4]^2 ---
+      const SURF_SIZE = 8;
+      const surfGeo = new THREE.PlaneGeometry(SURF_SIZE, SURF_SIZE, 80, 80);
+      const posAttr = surfGeo.attributes.position;
+      const colors = new Float32Array(posAttr.count * 3);
+      const cLow = new THREE.Color(0x312e81); // deep indigo at the bottom
+      const cHigh = new THREE.Color(0xf97316); // orange at the rim
+      const tmpColor = new THREE.Color();
+      for (let i = 0; i < posAttr.count; i++) {
+        const px = posAttr.getX(i);
+        const py = posAttr.getY(i);
+        const h = f(px, py);
+        posAttr.setZ(i, h * HEIGHT_SCALE);
+        const t = Math.min(h / 20, 1); // normalize height for coloring
+        tmpColor.copy(cLow).lerp(cHigh, Math.pow(t, 0.65));
+        colors[i * 3] = tmpColor.r;
+        colors[i * 3 + 1] = tmpColor.g;
+        colors[i * 3 + 2] = tmpColor.b;
+      }
+      surfGeo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+      surfGeo.computeVertexNormals();
+      const surface = new THREE.Mesh(
+        surfGeo,
+        new THREE.MeshPhongMaterial({
+          vertexColors: true,
+          side: THREE.DoubleSide,
+          shininess: 12,
+          transparent: true,
+          opacity: 0.96,
+        })
+      );
+      surface.rotation.x = -Math.PI / 2;
+      scene.add(surface);
+
+      // --- Wireframe overlay for depth cues ---
+      const wire = new THREE.Mesh(
+        surfGeo,
+        new THREE.MeshBasicMaterial({
+          color: 0x1e293b,
+          wireframe: true,
+          transparent: true,
+          opacity: 0.06,
+        })
+      );
+      wire.rotation.x = -Math.PI / 2;
+      scene.add(wire);
+
+      const grid = new THREE.GridHelper(SURF_SIZE, 8, 0xcbd5e1, 0xe2e8f0);
+      scene.add(grid);
+      scene.add(new THREE.AxesHelper(1.2));
+
+      // --- Ball (current parameters) ---
+      const ball = new THREE.Mesh(
+        new THREE.SphereGeometry(0.17, 32, 32),
+        new THREE.MeshPhongMaterial({ color: 0xef4444, shininess: 60 })
+      );
+      scene.add(ball);
+
+      // --- Trajectory trail ---
+      const trailMat = new THREE.LineBasicMaterial({
+        color: 0xef4444,
+        linewidth: 2,
+      });
+      let trail = new THREE.Line(new THREE.BufferGeometry(), trailMat);
+      scene.add(trail);
+
+      // --- Descent direction arrow ---
+      const arrow = new THREE.ArrowHelper(
+        new THREE.Vector3(1, 0, 0),
+        new THREE.Vector3(),
+        1,
+        0xf59e0b,
+        0.22,
+        0.12
+      );
+      scene.add(arrow);
+
+      // --- Marker at the minimum ---
+      const minMarker = new THREE.Mesh(
+        new THREE.SphereGeometry(0.09, 16, 16),
+        new THREE.MeshBasicMaterial({ color: 0x16a34a })
+      );
+      minMarker.position.copy(toWorld(0, 0, 0.12));
+      scene.add(minMarker);
+
+      window.addEventListener("resize", () => {
+        camera.aspect = container.clientWidth / container.clientHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(container.clientWidth, container.clientHeight);
+      });
+
+      // ============================================================
+      // 2D contour view
+      // ============================================================
+      const contourCanvas = document.getElementById("contour-canvas");
+      const ctx = contourCanvas.getContext("2d");
+      const DOMAIN = 4; // plot range [-DOMAIN, DOMAIN]
+
+      function toCanvas(px, py) {
+        const w = contourCanvas.width;
+        const h = contourCanvas.height;
+        return [
+          ((px + DOMAIN) / (2 * DOMAIN)) * w,
+          (1 - (py + DOMAIN) / (2 * DOMAIN)) * h,
+        ];
+      }
+
+      function drawContour(pts, idxFloat) {
+        const w = contourCanvas.width;
+        const h = contourCanvas.height;
+        ctx.clearRect(0, 0, w, h);
+
+        // contour rings: x^2 + y^2 = L are circles of radius sqrt(L)
+        const levels = [0.25, 1, 2, 4, 6, 9, 12, 16];
+        ctx.lineWidth = 1;
+        levels.forEach((L) => {
+          const r = Math.sqrt(L);
+          if (r > DOMAIN) return;
+          const [cx, cy] = toCanvas(0, 0);
+          const scale = w / (2 * DOMAIN);
+          ctx.beginPath();
+          ctx.arc(cx, cy, r * scale, 0, Math.PI * 2);
+          ctx.strokeStyle = "rgba(99, 102, 241, 0.25)";
+          ctx.stroke();
+        });
+
+        // axes
+        ctx.strokeStyle = "rgba(100, 116, 139, 0.4)";
+        ctx.setLineDash([4, 4]);
+        let [ax0, ay0] = toCanvas(-DOMAIN, 0);
+        let [ax1] = toCanvas(DOMAIN, 0);
+        ctx.beginPath();
+        ctx.moveTo(ax0, ay0);
+        ctx.lineTo(ax1, ay0);
+        ctx.stroke();
+        [, ay0] = toCanvas(0, -DOMAIN);
+        let [, ay1] = toCanvas(0, DOMAIN);
+        const [axc] = toCanvas(0, 0);
+        ctx.beginPath();
+        ctx.moveTo(axc, ay0);
+        ctx.lineTo(axc, ay1);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // minimum marker
+        const [mx, my] = toCanvas(0, 0);
+        ctx.beginPath();
+        ctx.arc(mx, my, 4, 0, Math.PI * 2);
+        ctx.fillStyle = "#16a34a";
+        ctx.fill();
+
+        // trajectory so far
+        const upto = Math.min(pts.length - 1, Math.ceil(idxFloat));
+        if (upto > 0) {
+          ctx.beginPath();
+          const [sx, sy] = toCanvas(pts[0][0], pts[0][1]);
+          ctx.moveTo(sx, sy);
+          for (let i = 1; i <= upto; i++) {
+            const [cx, cy] = toCanvas(pts[i][0], pts[i][1]);
+            ctx.lineTo(cx, cy);
+          }
+          ctx.strokeStyle = "#ef4444";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.lineWidth = 1;
+        }
+
+        // current point
+        const p = currentPoint();
+        const [bx, by] = toCanvas(p[0], p[1]);
+        ctx.beginPath();
+        ctx.arc(bx, by, 5, 0, Math.PI * 2);
+        ctx.fillStyle = "#ef4444";
+        ctx.fill();
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.lineWidth = 1;
+      }
+
+      // ============================================================
+      // Simulation state and UI
+      // ============================================================
+      const STEPS_PER_SECOND = 12;
+      const state = {
+        start: [3, 3],
+        lr: 0.2,
+        traj: null,
+        idxFloat: 0,
+        playing: false,
+      };
+
+      function currentPoint() {
+        const pts = state.traj.pts;
+        const i = Math.min(Math.floor(state.idxFloat), pts.length - 1);
+        const j = Math.min(i + 1, pts.length - 1);
+        const t = state.idxFloat - i;
+        return [
+          pts[i][0] + (pts[j][0] - pts[i][0]) * t,
+          pts[i][1] + (pts[j][1] - pts[i][1]) * t,
+        ];
+      }
+
+      function fmt(v) {
+        const a = Math.abs(v);
+        if (a >= 10000 || (a > 0 && a < 0.001)) return v.toExponential(2);
+        return v.toFixed(3);
+      }
+
+      function updateHUD() {
+        const p = currentPoint();
+        const g = grad(p[0], p[1]);
+        document.getElementById("hud-step").textContent = Math.round(
+          state.idxFloat
+        );
+        document.getElementById("hud-pos").textContent =
+          "(" + fmt(p[0]) + ", " + fmt(p[1]) + ")";
+        document.getElementById("hud-loss").textContent = fmt(f(p[0], p[1]));
+        document.getElementById("hud-grad").textContent = fmt(
+          Math.hypot(g[0], g[1])
+        );
+        const statusEl = document.getElementById("hud-status");
+        let status = "Ready",
+          cls = "text-slate-700";
+        const atEnd = state.idxFloat >= state.traj.pts.length - 1;
+        if (state.playing) {
+          status = "Running";
+          cls = "text-indigo-600";
+        } else if (atEnd && state.traj.diverged) {
+          status = "Diverged!";
+          cls = "text-red-600";
+        } else if (atEnd && state.traj.converged) {
+          status = "Converged";
+          cls = "text-green-600";
+        } else if (state.idxFloat > 0) {
+          status = "Paused";
+        }
+        statusEl.textContent = status;
+        statusEl.className = "text-right font-semibold " + cls;
+      }
+
+      function updateSceneObjects() {
+        const p = currentPoint();
+        const ballPos = toWorld(p[0], p[1], 0.17);
+        ball.position.copy(ballPos);
+
+        // trail = trajectory up to the current step
+        const upto = Math.min(
+          state.traj.pts.length - 1,
+          Math.ceil(state.idxFloat)
+        );
+        const trailPts = state.traj.pts
+          .slice(0, upto + 1)
+          .map((q) => toWorld(q[0], q[1], 0.06));
+        if (trailPts.length >= 2) {
+          trail.geometry.dispose();
+          trail.geometry = new THREE.BufferGeometry().setFromPoints(trailPts);
+          trail.visible = true;
+        } else {
+          trail.visible = false;
+        }
+
+        // descent arrow (hidden once the gradient vanishes)
+        const g = grad(p[0], p[1]);
+        const gNorm = Math.hypot(g[0], g[1]);
+        if (gNorm > 1e-4) {
+          arrow.visible = true;
+          // world mapping (x, y) -> (x, f, -y): dz = -dy, so (-gx, 0, gy)
+          arrow.setDirection(
+            new THREE.Vector3(-g[0], 0, g[1]).normalize()
+          );
+          arrow.position.copy(toWorld(p[0], p[1], 0.25));
+          arrow.setLength(Math.min(0.35 + 0.12 * gNorm, 2.2), 0.22, 0.12);
+        } else {
+          arrow.visible = false;
+        }
+      }
+
+      function resetSimulation() {
+        state.traj = computeTrajectory(
+          state.start[0],
+          state.start[1],
+          state.lr
+        );
+        state.idxFloat = 0;
+        state.playing = false;
+        playBtn.innerHTML = "&#9654; Play";
+      }
+
+      // --- Controls ---
+      const playBtn = document.getElementById("play-btn");
+      const lrSlider = document.getElementById("lr-slider");
+      const lrValue = document.getElementById("lr-value");
+
+      playBtn.addEventListener("click", () => {
+        if (state.playing) {
+          state.playing = false;
+          playBtn.innerHTML = "&#9654; Play";
+        } else {
+          if (state.idxFloat >= state.traj.pts.length - 1) resetSimulation();
+          state.playing = true;
+          playBtn.innerHTML = "&#10074;&#10074; Pause";
+        }
+      });
+
+      document.getElementById("step-btn").addEventListener("click", () => {
+        state.playing = false;
+        playBtn.innerHTML = "&#9654; Play";
+        state.idxFloat = Math.min(
+          state.idxFloat + 1,
+          state.traj.pts.length - 1
+        );
+      });
+
+      document.getElementById("reset-btn").addEventListener("click", () => {
+        resetSimulation();
+      });
+
+      lrSlider.addEventListener("input", () => {
+        state.lr = parseFloat(lrSlider.value);
+        lrValue.textContent = state.lr.toFixed(2);
+        resetSimulation();
+      });
+
+      document.querySelectorAll("[data-lr]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          lrSlider.value = btn.dataset.lr;
+          lrSlider.dispatchEvent(new Event("input"));
+        });
+      });
+
+      document.querySelectorAll(".start-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document
+            .querySelectorAll(".start-btn")
+            .forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          state.start = [parseFloat(btn.dataset.x), parseFloat(btn.dataset.y)];
+          resetSimulation();
+        });
+      });
+
+      document.getElementById("random-start").addEventListener("click", () => {
+        document
+          .querySelectorAll(".start-btn")
+          .forEach((b) => b.classList.remove("active"));
+        const rand = () => (Math.random() * 7 - 3.5).toFixed(2);
+        state.start = [parseFloat(rand()), parseFloat(rand())];
+        resetSimulation();
+      });
+
+      // --- Main loop ---
+      let lastTime = performance.now();
+      function animate(now) {
+        requestAnimationFrame(animate);
+        const dt = Math.min((now - lastTime) / 1000, 0.1);
+        lastTime = now;
+
+        if (state.playing) {
+          state.idxFloat += STEPS_PER_SECOND * dt;
+          if (state.idxFloat >= state.traj.pts.length - 1) {
+            state.idxFloat = state.traj.pts.length - 1;
+            state.playing = false;
+            playBtn.innerHTML = "&#9654; Play";
+          }
+        }
+
+        controls.update();
+        updateSceneObjects();
+        updateHUD();
+        drawContour(state.traj.pts, state.idxFloat);
+        renderer.render(scene, camera);
+      }
+
+      resetSimulation();
+      requestAnimationFrame(animate);
+    </script>
+  </body>
+</html>

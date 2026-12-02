@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Contour Lines Visualization</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.132.2/build/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.132.2/examples/js/controls/OrbitControls.js"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <style>
+        body {
+            overflow: hidden;
+            margin: 0;
+            background-color: #121212;
+            color: #f5f5f5;
+        }
+        .math {
+            font-size: 1.1rem;
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-white">
+    <div class="flex flex-col h-screen">
+        <div class="relative flex-1">
+            <div id="canvas-container" class="absolute inset-0"></div>
+            <div class="absolute top-4 left-4 bg-gray-800 bg-opacity-80 rounded-lg p-4 max-w-md">
+                <h1 class="text-xl font-bold mb-2">Contour Lines Visualization</h1>
+                <p class="mb-2">A contour line connects points of equal value in a function. In this 3D visualization, we show:</p>
+                <div id="function-description" class="mb-2">
+                    <div class="math mb-4">
+                        \[f(x, y) = x^2 + y^2\]
+                    </div>
+                    <p>This function creates a paraboloid, and the contour lines form concentric circles.</p>
+                </div>
+            </div>
+            
+            <div class="absolute top-4 right-4 bg-gray-800 bg-opacity-80 rounded-lg p-4">
+                <div class="flex flex-col space-y-2">
+                    <h3 class="text-sm font-semibold mb-1">View Controls</h3>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button id="topViewBtn" class="px-3 py-1 bg-indigo-600 hover:bg-indigo-700 rounded text-sm transition">Top</button>
+                        <button id="sideViewBtn" class="px-3 py-1 bg-indigo-600 hover:bg-indigo-700 rounded text-sm transition">Side</button>
+                        <button id="frontViewBtn" class="px-3 py-1 bg-indigo-600 hover:bg-indigo-700 rounded text-sm transition">Front</button>
+                        <button id="perspectiveViewBtn" class="px-3 py-1 bg-indigo-600 hover:bg-indigo-700 rounded text-sm transition">Perspective</button>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="absolute bottom-4 left-4 bg-gray-800 bg-opacity-80 rounded-lg p-4">
+                <div class="flex space-x-4">
+                    <button id="toggleAnimationBtn" class="px-4 py-2 bg-green-600 hover:bg-green-700 rounded transition">Start Animation</button>
+                    <button id="resetBtn" class="px-4 py-2 bg-red-600 hover:bg-red-700 rounded transition">Reset</button>
+                </div>
+            </div>
+            <div class="absolute bottom-4 right-4 bg-gray-800 bg-opacity-80 rounded-lg p-4">
+                <div class="flex flex-col">
+                    <label for="functionSelect" class="mb-2">Select Function:</label>
+                    <select id="functionSelect" class="px-4 py-2 bg-gray-700 rounded mb-2">
+                        <option value="circle">f(x,y) = x² + y²</option>
+                        <option value="rosenbrock">f(x,y) = (1-x)² + 100(y-x²)²</option>
+                        <option value="himmelblau">f(x,y) = (x²+y-11)² + (x+y²-7)²</option>
+                    </select>
+                    <label for="contourSlider" class="mb-2">Number of Contour Lines: <span id="contourCount">10</span></label>
+                    <input type="range" id="contourSlider" min="5" max="30" value="10" class="w-full mb-2">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Initialize Three.js scene
+        let scene, camera, renderer, controls;
+        let surfaceMesh, contourLines = [];
+        let animationId = null;
+        let isAnimating = false;
+        let animationTime = 0;
+        
+        // Store camera positions for different views
+        const cameraPositions = {
+            top: { x: 0, y: 0, z: 12, lookAt: { x: 0, y: 0, z: 0 } },
+            side: { x: 12, y: 0, z: 0, lookAt: { x: 0, y: 0, z: 0 } },
+            front: { x: 0, y: 12, z: 0, lookAt: { x: 0, y: 0, z: 0 } },
+            perspective: { x: 5, y: 5, z: 8, lookAt: { x: 0, y: 0, z: 0 } }
+        };
+        
+        // Function parameters
+        let selectedFunction = 'circle';
+        let contourCount = 10;
+        const gridSize = 50;
+        const gridStep = 0.2;
+        
+        // Function descriptions for display
+        const functionDescriptions = {
+            'circle': {
+                formula: "\\[f(x, y) = x^2 + y^2\\]",
+                description: "This function creates a paraboloid, and the contour lines form concentric circles."
+            },
+            'rosenbrock': {
+                formula: "\\[f(x, y) = (1-x)^2 + 100(y-x^2)^2\\]",
+                description: "The Rosenbrock function is a non-convex function used as a test problem for optimization algorithms. It has a narrow curved valley with a global minimum at (1,1)."
+            },
+            'himmelblau': {
+                formula: "\\[f(x, y) = (x^2 + y - 11)^2 + (x + y^2 - 7)^2\\]",
+                description: "The Himmelblau function is a multi-modal function with four identical local minima, making it useful for testing optimization algorithms."
+            }
+        };
+        
+        // Initialize the visualization
+        function init() {
+            // Create scene
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x121212);
+            
+            // Create camera
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(5, 5, 8);
+            
+            // Create renderer
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            document.getElementById('canvas-container').appendChild(renderer.domElement);
+            
+            // Add orbit controls
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.1;
+            
+            // Add lights
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+            
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            directionalLight.position.set(1, 2, 3);
+            scene.add(directionalLight);
+            
+            // Create axes
+            createAxes();
+            
+            // Create the initial surface and contour lines
+            updateVisualization();
+            
+            // Add event listeners
+            window.addEventListener('resize', onWindowResize);
+            
+            document.getElementById('toggleAnimationBtn').addEventListener('click', toggleAnimation);
+            
+            document.getElementById('resetBtn').addEventListener('click', resetVisualization);
+            document.getElementById('functionSelect').addEventListener('change', function() {
+                selectedFunction = this.value;
+                updateVisualization();
+                updateFunctionDescription();
+            });
+            document.getElementById('contourSlider').addEventListener('input', function() {
+                contourCount = parseInt(this.value);
+                document.getElementById('contourCount').textContent = contourCount;
+                updateVisualization();
+            });
+            
+            // Add event listener for view buttons
+            document.getElementById('topViewBtn').addEventListener('click', () => changeView('top'));
+            document.getElementById('sideViewBtn').addEventListener('click', () => changeView('side'));
+            document.getElementById('frontViewBtn').addEventListener('click', () => changeView('front'));
+            document.getElementById('perspectiveViewBtn').addEventListener('click', () => changeView('perspective'));
+            
+            // Start the animation loop
+            animate();
+            
+            // Set initial function description
+            updateFunctionDescription();
+        }
+        
+        // Toggle animation state and button text
+        function toggleAnimation() {
+            const btn = document.getElementById('toggleAnimationBtn');
+            
+            if (isAnimating) {
+                // Currently animating, so pause
+                pauseAnimation();
+                btn.textContent = 'Start Animation';
+                btn.classList.remove('bg-yellow-600', 'hover:bg-yellow-700');
+                btn.classList.add('bg-green-600', 'hover:bg-green-700');
+            } else {
+                // Currently paused, so start
+                startAnimation();
+                btn.textContent = 'Pause Animation';
+                btn.classList.remove('bg-green-600', 'hover:bg-green-700');
+                btn.classList.add('bg-yellow-600', 'hover:bg-yellow-700');
+            }
+        }
+        
+        // Change camera view
+        function changeView(viewName) {
+            if (!cameraPositions[viewName]) return;
+            
+            const pos = cameraPositions[viewName];
+            
+            // Disable controls temporarily to prevent interference
+            controls.enabled = false;
+            
+            // Set camera position
+            camera.position.set(pos.x, pos.y, pos.z);
+            
+            // Look at target
+            camera.lookAt(
+                new THREE.Vector3(pos.lookAt.x, pos.lookAt.y, pos.lookAt.z)
+            );
+            
+            // Re-enable controls after camera movement
+            setTimeout(() => {
+                controls.target.set(pos.lookAt.x, pos.lookAt.y, pos.lookAt.z);
+                controls.update();
+                controls.enabled = true;
+            }, 100);
+        }
+        
+        // Update function description in the UI
+        function updateFunctionDescription() {
+            const description = functionDescriptions[selectedFunction];
+            if (description) {
+                const container = document.getElementById('function-description');
+                container.innerHTML = `
+                    <div class="math mb-4">
+                        ${description.formula}
+                    </div>
+                    <p>${description.description}</p>
+                `;
+                // Refresh MathJax to render the new formula
+                if (window.MathJax) {
+                    MathJax.typesetPromise && MathJax.typesetPromise();
+                }
+            }
+        }
+        
+        // Create axes for reference with arrows
+        function createAxes() {
+            // Remove existing axes if any
+            scene.children.forEach(child => {
+                if (child.name === 'axis' || child.name === 'axisLabel' || child.name === 'axisArrow') {
+                    scene.remove(child);
+                }
+            });
+            
+            // Add axes lines
+            const axesHelper = new THREE.AxesHelper(5);
+            axesHelper.name = 'axis';
+            scene.add(axesHelper);
+            
+            // Create arrows for axes
+            const arrowLength = 0.5;
+            const arrowRadius = 0.1;
+            
+            // X-axis arrow
+            const xArrow = new THREE.ConeGeometry(arrowRadius, arrowLength, 8);
+            const xArrowMesh = new THREE.Mesh(xArrow, new THREE.MeshBasicMaterial({ color: 0xff0000 }));
+            xArrowMesh.position.set(5 + arrowLength/2, 0, 0);
+            xArrowMesh.rotation.z = -Math.PI / 2;
+            xArrowMesh.name = 'axisArrow';
+            scene.add(xArrowMesh);
+            
+            // Y-axis arrow
+            const yArrow = new THREE.ConeGeometry(arrowRadius, arrowLength, 8);
+            const yArrowMesh = new THREE.Mesh(yArrow, new THREE.MeshBasicMaterial({ color: 0x00ff00 }));
+            yArrowMesh.position.set(0, 5 + arrowLength/2, 0);
+            yArrowMesh.name = 'axisArrow';
+            scene.add(yArrowMesh);
+            
+            // Z-axis arrow
+            const zArrow = new THREE.ConeGeometry(arrowRadius, arrowLength, 8);
+            const zArrowMesh = new THREE.Mesh(zArrow, new THREE.MeshBasicMaterial({ color: 0x0000ff }));
+            zArrowMesh.position.set(0, 0, 5 + arrowLength/2);
+            zArrowMesh.rotation.x = Math.PI / 2;
+            zArrowMesh.name = 'axisArrow';
+            scene.add(zArrowMesh);
+            
+            // Add axis labels
+            const makeTextSprite = function(message, position, color) {
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+                canvas.width = 128;
+                canvas.height = 64;
+                
+                ctx.font = '24px Arial';
+                ctx.fillStyle = color;
+                ctx.fillText(message, 10, 36);
+                
+                const texture = new THREE.CanvasTexture(canvas);
+                const material = new THREE.SpriteMaterial({ map: texture });
+                const sprite = new THREE.Sprite(material);
+                sprite.position.copy(position);
+                sprite.scale.set(1, 0.5, 1);
+                sprite.name = 'axisLabel';
+                scene.add(sprite);
+            };
+            
+            makeTextSprite('X', new THREE.Vector3(5.7, 0, 0), '#ff0000');
+            makeTextSprite('Y', new THREE.Vector3(0, 5.7, 0), '#00ff00');
+            makeTextSprite('Z', new THREE.Vector3(0, 0, 5.7), '#0000ff');
+        }
+        
+        // Calculate function value based on the selected function
+        function calculateFunction(x, y) {
+            switch(selectedFunction) {
+                case 'circle':
+                    return x*x + y*y;
+                case 'rosenbrock':
+                    return Math.pow(1-x, 2) + 100 * Math.pow(y-x*x, 2);
+                case 'himmelblau':
+                    return Math.pow(x*x + y - 11, 2) + Math.pow(x + y*y - 7, 2);
+                default:
+                    return x*x + y*y;
+            }
+        }
+        
+        // Create the surface mesh
+        function createSurface() {
+            // Remove existing surface
+            if (surfaceMesh) scene.remove(surfaceMesh);
+            
+            const geometry = new THREE.PlaneGeometry(10, 10, gridSize, gridSize);
+            
+            // Modify vertices based on the function
+            const vertices = geometry.attributes.position.array;
+            for (let i = 0; i < vertices.length; i += 3) {
+                const x = vertices[i];
+                const y = vertices[i + 1];
+                vertices[i + 2] = calculateFunction(x, y);
+            }
+            
+            geometry.computeVertexNormals();
+            
+            // Create a colored material based on height
+            const material = new THREE.MeshPhongMaterial({
+                side: THREE.DoubleSide,
+                vertexColors: true,
+                transparent: true,
+                opacity: 0.7,
+                shininess: 100,
+                wireframe: false
+            });
+            
+            // Add colors based on z value
+            const colors = [];
+            const maxHeight = 30; // Adjust based on function range
+            
+            for (let i = 0; i < vertices.length; i += 3) {
+                const z = vertices[i + 2];
+                const normalizedHeight = Math.min(z / maxHeight, 1);
+                
+                // Create a color gradient from blue to red
+                const r = Math.min(1, normalizedHeight * 2);
+                const g = Math.min(1, 2 - normalizedHeight * 2);
+                const b = 1 - normalizedHeight;
+                
+                colors.push(r, g, b);
+            }
+            
+            geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+            
+            surfaceMesh = new THREE.Mesh(geometry, material);
+            scene.add(surfaceMesh);
+        }
+        
+        // Create contour lines
+        function createContourLines() {
+            // Remove existing contour lines
+            contourLines.forEach(line => scene.remove(line));
+            contourLines = [];
+            
+            const minValue = 0;
+            let maxValue = 20;
+            
+            // Adjust max value based on function
+            if (selectedFunction === 'rosenbrock') maxValue = 500;
+            if (selectedFunction === 'himmelblau') maxValue = 200;
+            
+            // Create contour lines at evenly spaced intervals
+            for (let i = 0; i < contourCount; i++) {
+                const value = minValue + (maxValue - minValue) * (i + 1) / contourCount;
+                createContourLine(value);
+            }
+        }
+        
+        // Create a single contour line for a specific value
+        function createContourLine(value) {
+            const points = [];
+            const lineGeometry = new THREE.BufferGeometry();
+            
+            // For simplicity, we'll use a grid-based approach to find contour lines
+            // A more advanced approach would use marching squares algorithm
+            const range = 5; // Range of x and y from -range to +range
+            
+            for (let i = -range; i < range; i += gridStep) {
+                for (let j = -range; j < range; j += gridStep) {
+                    // Check the four corners of a small grid square
+                    const corners = [
+                        { x: i, y: j, z: calculateFunction(i, j) },
+                        { x: i + gridStep, y: j, z: calculateFunction(i + gridStep, j) },
+                        { x: i + gridStep, y: j + gridStep, z: calculateFunction(i + gridStep, j + gridStep) },
+                        { x: i, y: j + gridStep, z: calculateFunction(i, j + gridStep) }
+                    ];
+                    
+                    // Check if the value intersects this square
+                    let intersect = false;
+                    for (let k = 0; k < corners.length; k++) {
+                        if ((corners[k].z <= value && corners[(k+1)%4].z >= value) ||
+                            (corners[k].z >= value && corners[(k+1)%4].z <= value)) {
+                            intersect = true;
+                            break;
+                        }
+                    }
+                    
+                    if (intersect) {
+                        // Add both points of the grid square to create a continuous line
+                        points.push(i, j, value + 0.01);  // Slight offset to avoid z-fighting
+                        points.push(i + gridStep, j, value + 0.01);
+                        points.push(i + gridStep, j, value + 0.01);
+                        points.push(i + gridStep, j + gridStep, value + 0.01);
+                        points.push(i + gridStep, j + gridStep, value + 0.01);
+                        points.push(i, j + gridStep, value + 0.01);
+                        points.push(i, j + gridStep, value + 0.01);
+                        points.push(i, j, value + 0.01);
+                    }
+                }
+            }
+            
+            if (points.length > 0) {
+                lineGeometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+                
+                // Create a color based on the value
+                const normalizedValue = value / 20; // Normalize to 0-1 range
+                const color = new THREE.Color();
+                color.setHSL(0.7 - 0.7 * normalizedValue, 1, 0.5);
+                
+                const lineMaterial = new THREE.LineBasicMaterial({ 
+                    color: color,
+                    linewidth: 2,
+                });
+                
+                const contourLine = new THREE.LineSegments(lineGeometry, lineMaterial);
+                scene.add(contourLine);
+                contourLines.push(contourLine);
+            }
+        }
+        
+        // Update visualization when function or parameters change
+        function updateVisualization() {
+            createSurface();
+            createContourLines();
+        }
+        
+        // Reset visualization
+        function resetVisualization() {
+            pauseAnimation();
+            
+            // Reset button text to "Start Animation"
+            const toggleBtn = document.getElementById('toggleAnimationBtn');
+            toggleBtn.textContent = 'Start Animation';
+            toggleBtn.classList.remove('bg-yellow-600', 'hover:bg-yellow-700');
+            toggleBtn.classList.add('bg-green-600', 'hover:bg-green-700');
+            
+            selectedFunction = 'circle';
+            document.getElementById('functionSelect').value = 'circle';
+            contourCount = 10;
+            document.getElementById('contourSlider').value = '10';
+            document.getElementById('contourCount').textContent = '10';
+            
+            // Reset animation time
+            animationTime = 0;
+            
+            // Ensure controls are working
+            if (controls) {
+                controls.reset();
+                controls.enabled = true;
+            }
+            
+            // Reset to perspective view
+            changeView('perspective');
+            
+            updateVisualization();
+            updateFunctionDescription();
+        }
+        
+        // Animate contour lines
+        function startAnimation() {
+            if (!isAnimating) {
+                isAnimating = true;
+                animationTime = 0;
+                animate();
+            }
+        }
+        
+        // Pause animation
+        function pauseAnimation() {
+            isAnimating = false;
+            if (animationId) {
+                cancelAnimationFrame(animationId);
+                animationId = null;
+            }
+        }
+        
+        // Animation loop
+        function animate() {
+            animationId = requestAnimationFrame(animate);
+            
+            if (isAnimating) {
+                // Increment animation time
+                animationTime += 0.01;
+                
+                // Update all contour lines - make them flow instead of rotating
+                contourLines.forEach((line, index) => {
+                    const offset = (index / contourCount) * Math.PI * 2;
+                    const brightness = 0.5 + 0.3 * Math.sin(animationTime * 3 + offset);
+                    
+                    // Update line color to create flowing effect
+                    if (line.material) {
+                        const hue = 0.7 - (index / contourCount) * 0.7;
+                        line.material.color.setHSL(hue, 1, brightness);
+                    }
+                });
+            }
+            
+            controls.update();
+            renderer.render(scene, camera);
+        }
+        
+        // Handle window resize
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+        
+        // Initialize when the page loads
+        window.onload = init;
+    </script>
+</body>
+</html> 

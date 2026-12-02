@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Interactive Demos — d2l-x</title>
+<style>
+  :root {
+    --bg: #fafafa;
+    --card-bg: #ffffff;
+    --text: #1a1a2e;
+    --text-secondary: #555;
+    --accent: #1e3a8a;
+    --accent-light: #e8eef8;
+    --border: #e2e8f0;
+    --shadow: 0 1px 3px rgba(0,0,0,.08);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f172a;
+      --card-bg: #1e293b;
+      --text: #e2e8f0;
+      --text-secondary: #94a3b8;
+      --accent: #60a5fa;
+      --accent-light: #1e3a5f;
+      --border: #334155;
+      --shadow: 0 1px 3px rgba(0,0,0,.3);
+    }
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    padding: 2rem 1rem;
+    max-width: 900px;
+    margin: 0 auto;
+  }
+  header { margin-bottom: 2.5rem; }
+  header h1 { font-size: 1.75rem; font-weight: 700; margin-bottom: .25rem; }
+  header p { color: var(--text-secondary); font-size: .95rem; }
+  section { margin-bottom: 2rem; }
+  section h2 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: var(--accent);
+    margin-bottom: .75rem;
+    padding-bottom: .35rem;
+    border-bottom: 2px solid var(--border);
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: .75rem;
+  }
+  .card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem 1.15rem;
+    box-shadow: var(--shadow);
+    text-decoration: none;
+    color: var(--text);
+    display: block;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .card:hover {
+    border-color: var(--accent);
+    box-shadow: 0 2px 8px rgba(30,58,138,.12);
+  }
+  .card h3 { font-size: .95rem; font-weight: 600; margin-bottom: .3rem; }
+  .card p { font-size: .82rem; color: var(--text-secondary); line-height: 1.45; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Interactive Demos</h1>
+  <p>Standalone HTML visualizations for exploring deep learning concepts in the browser.</p>
+</header>
+
+<section>
+  <h2>Multilayer Perceptrons</h2>
+  <div class="grid">
+    <a class="card" href="neural-network-visualization.html">
+      <h3>Neural Network Visualization</h3>
+      <p>Interactive forward-pass demo — adjust RGB and volume inputs, watch weights activate, and see a leaf-vs-flower classification result.</p>
+    </a>
+    <a class="card" href="neural-network-visualization-simple.html">
+      <h3>Neural Network (Simplified)</h3>
+      <p>Simplified variant without the RGB input panel.</p>
+    </a>
+    <a class="card" href="backpropagation-explanation.html">
+      <h3>Backpropagation</h3>
+      <p>3D visualization of backpropagation through a simple two-layer network.</p>
+    </a>
+  </div>
+</section>
+
+<section>
+  <h2>Optimization</h2>
+  <div class="grid">
+    <a class="card" href="gradient-descent-explained.html">
+      <h3>Gradient Descent, Explained</h3>
+      <p>Full teaching walkthrough — intuition, math, and an interactive 3D playground with learning-rate experiments.</p>
+    </a>
+    <a class="card" href="gradient-descent.html">
+      <h3>Gradient Descent</h3>
+      <p>3D surface with animated gradient descent trajectory and parameter controls.</p>
+    </a>
+    <a class="card" href="gradient-descent-no-views.html">
+      <h3>Gradient Descent (No Views)</h3>
+      <p>Same visualization with a simplified view-control layout.</p>
+    </a>
+    <a class="card" href="contour-line.html">
+      <h3>Contour Lines</h3>
+      <p>Interactive contour-line explorer for common 2D functions (paraboloid, saddle, ellipsoid).</p>
+    </a>
+  </div>
+</section>
+
+<section>
+  <h2>Math / Foundations</h2>
+  <div class="grid">
+    <a class="card" href="softmax-explanation.html">
+      <h3>Softmax Function</h3>
+      <p>Interactive 3D visualization of the Softmax function with adjustable inputs.</p>
+    </a>
+  </div>
+</section>
+
+<section>
+  <h2>Large Language Models</h2>
+  <div class="grid">
+    <a class="card" href="transformer-vs-moe.html">
+      <h3>Transformer vs MoE</h3>
+      <p>Animated comparison of Transformer and Mixture-of-Experts architectures.</p>
+    </a>
+    <a class="card" href="transformer-vs-moe-animator.html">
+      <h3>Transformer vs MoE Animator</h3>
+      <p>Hands-on token-routing story — sparse activation, expert specialization, and load balancing, with almost no text.</p>
+    </a>
+    <a class="card" href="fsdp-vs-ddp-animator.html">
+      <h3>DDP vs FSDP Training Flow</h3>
+      <p>Dark-mode animated walkthrough of forward/backward communication and memory trade-offs.</p>
+    </a>
+  </div>
+</section>
+
+</body>
+</html>

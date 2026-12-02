@@ -1,0 +1,33 @@
+{
+  "name": "D2L Development",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": ".."
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-python.python",
+        "ms-python.vscode-pylance",
+        "ms-python.autopep8",
+        "ms-python.flake8",
+        "ms-toolsai.jupyter"
+      ],
+      "settings": {
+        "python.defaultInterpreterPath": "/usr/local/bin/python",
+        "python.formatting.provider": "autopep8",
+        "editor.formatOnSave": true,
+        "python.linting.enabled": true,
+        "python.linting.flake8Enabled": true
+      }
+    }
+  },
+  "postCreateCommand": "post-create.sh",
+  "remoteUser": "vscode",
+  "containerEnv": {
+    "USE_VENV": "false",
+    "USE_UV": "false",
+    "PIP_INDEX_URL": "https://mirrors.aliyun.com/pypi/simple/",
+    "PIP_TRUSTED_HOST": "mirrors.aliyun.com"
+  }
+}

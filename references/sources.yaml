@@ -1,0 +1,29 @@
+sources:
+  - name: sglang
+    local_path: external/sglang
+    remote: https://github.com/sgl-project/sglang.git
+    branch: main
+    study_ref: v0.5.10.post1
+    study_commit: 7c35342c10e201899e22fe2972d40e60da19ff3e
+    topics:
+      - large-language-models
+      - serving
+      - inference
+
+  - name: areal
+    local_path: external/areal
+    remote: https://github.com/areal-project/AReaL.git
+    branch: main
+    topics:
+      - reinforcement-learning
+      - llm-training
+      - rlhf
+
+  - name: verl
+    local_path: external/verl
+    remote: https://github.com/verl-project/verl.git
+    branch: main
+    topics:
+      - reinforcement-learning
+      - rlhf
+      - distributed-training

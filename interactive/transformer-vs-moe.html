@@ -1,0 +1,2090 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Transformer 与混合专家模型(MoE)对比</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* 自定义动画 */
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        
+        @keyframes slideIn {
+            from { transform: translateY(20px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+        
+        @keyframes highlight {
+            0% { background-color: transparent; }
+            50% { background-color: rgba(59, 130, 246, 0.2); }
+            100% { background-color: transparent; }
+        }
+        
+        .animate-fade-in {
+            animation: fadeIn 1s ease-in-out;
+        }
+        
+        .animate-slide-in {
+            animation: slideIn 0.8s ease-out;
+        }
+        
+        .animate-pulse {
+            animation: pulse 2s infinite;
+        }
+        
+        .animate-highlight {
+            animation: highlight 2s infinite;
+        }
+        
+        /* 渐进式加载内容 */
+        .reveal-section {
+            opacity: 0;
+            transform: translateY(20px);
+            transition: opacity 0.8s ease, transform 0.8s ease;
+        }
+        
+        .reveal-section.active {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* 专家模型动画相关样式 */
+        .expert {
+            transition: all 0.3s ease;
+        }
+        
+        .expert-highlight {
+            box-shadow: 0 0 15px rgba(59, 130, 246, 0.7);
+            transform: scale(1.05);
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800">
+    <div class="container mx-auto px-4 py-8 max-w-5xl">
+        <!-- 标题部分 -->
+        <header class="text-center mb-12 animate-fade-in">
+            <h1 class="text-4xl md:text-5xl font-bold text-blue-700 mb-4">Transformer 与混合专家模型(MoE)对比</h1>
+            <div class="w-24 h-1 bg-blue-500 mx-auto mb-6"></div>
+            <p class="text-xl text-gray-600 max-w-3xl mx-auto">深入了解大语言模型领域的两种重要架构设计及其区别</p>
+        </header>
+
+        <!-- 介绍部分 -->
+        <section class="mb-16 reveal-section">
+            <div class="bg-white rounded-xl shadow-lg p-8 mb-8">
+                <h2 class="text-2xl font-semibold text-blue-600 mb-4">概述</h2>
+                <p class="text-lg mb-4">Transformer 与混合专家模型(Mixture of Experts, MoE)是当前大语言模型领域的两种重要架构，本文将通过清晰的图解和动画对它们进行详细对比。</p>
+                <p class="text-lg mb-6">混合专家模型是一种创新的架构设计，它通过引入多个"专家"神经网络来增强传统 Transformer 模型的性能。这种设计不仅提高了模型的表达能力，还能在保持性能的同时提升推理速度。</p>
+                
+                <div class="flex justify-center mt-8">
+                    <div class="rounded-lg overflow-hidden shadow-lg">
+                        <a href="https://blog.dailydoseofds.com/p/transformer-vs-mixture-of-experts">查看 Daily Dose of Data Science 原文插图 ↗</a>
+                        <p class="text-center text-gray-600 italic py-2">Transformer与MoE基本架构对比</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 架构差异部分 -->
+        <section class="mb-16 reveal-section">
+            <div class="bg-white rounded-xl shadow-lg p-8 mb-8">
+                <h2 class="text-2xl font-semibold text-blue-600 mb-4">架构差异</h2>
+                <p class="text-lg mb-4">Transformer 和 MoE 最关键的区别在于解码器块的设计：</p>
+                
+                <div class="grid md:grid-cols-2 gap-6 mb-8">
+                    <div class="bg-blue-50 p-6 rounded-lg shadow-md">
+                        <h3 class="text-xl font-semibold text-blue-700 mb-3">Transformer</h3>
+                        <p class="mb-4">每个解码器块包含一个统一的前馈神经网络(FFN)，所有输入都通过同一网络处理。</p>
+                        <div class="mt-4 p-4 bg-white rounded-lg shadow-inner" id="transformer-animation">
+                            <!-- Transformer 结构动画 SVG -->
+                            <svg width="100%" height="220" viewBox="0 0 300 220">
+                                <!-- 输入层 -->
+                                <g class="input-layer">
+                                    <rect x="50" y="20" width="200" height="30" rx="5" fill="#EDF2F7" stroke="#4A5568" stroke-width="2"></rect>
+                                    <text x="150" y="40" text-anchor="middle" fill="#2D3748">输入 Tokens</text>
+                                </g>
+                                
+                                <!-- 注意力层 -->
+                                <g class="attention-layer">
+                                    <rect x="50" y="70" width="200" height="30" rx="5" fill="#E6FFFA" stroke="#319795" stroke-width="2"></rect>
+                                    <text x="150" y="90" text-anchor="middle" fill="#2C7A7B">自注意力层</text>
+                                </g>
+                                
+                                <!-- FFN 层 -->
+                                <g class="ffn-layer">
+                                    <rect x="50" y="120" width="200" height="30" rx="5" fill="#EBF4FF" stroke="#3182CE" stroke-width="2" class="animate-pulse"></rect>
+                                    <text x="150" y="140" text-anchor="middle" fill="#2C5282">统一前馈网络 (FFN)</text>
+                                </g>
+                                
+                                <!-- 输出层 -->
+                                <g class="output-layer">
+                                    <rect x="50" y="170" width="200" height="30" rx="5" fill="#F0FFF4" stroke="#38A169" stroke-width="2"></rect>
+                                    <text x="150" y="190" text-anchor="middle" fill="#276749">输出</text>
+                                </g>
+                                
+                                <!-- 连接线 -->
+                                <path d="M150 50 L150 70" stroke="#4A5568" stroke-width="2"></path>
+                                <path d="M150 100 L150 120" stroke="#4A5568" stroke-width="2"></path>
+                                <path d="M150 150 L150 170" stroke="#4A5568" stroke-width="2"></path>
+                            </svg>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-purple-50 p-6 rounded-lg shadow-md">
+                        <h3 class="text-xl font-semibold text-purple-700 mb-3">混合专家模型 (MoE)</h3>
+                        <p class="mb-4">解码器块中包含多个"专家"网络，每个专家本质上也是前馈网络，但规模通常比标准 Transformer 中的前馈网络更小。在处理过程中，模型会动态选择最适合当前输入的专家子集。</p>
+                        <div class="mt-4 p-4 bg-white rounded-lg shadow-inner" id="moe-animation">
+                            <!-- MoE 结构动画 SVG -->
+                            <svg width="100%" height="250" viewBox="0 0 300 250">
+                                <!-- 输入层 -->
+                                <g class="input-layer">
+                                    <rect x="50" y="20" width="200" height="30" rx="5" fill="#EDF2F7" stroke="#4A5568" stroke-width="2"></rect>
+                                    <text x="150" y="40" text-anchor="middle" fill="#2D3748">输入 Tokens</text>
+                                </g>
+                                
+                                <!-- 注意力层 -->
+                                <g class="attention-layer">
+                                    <rect x="50" y="70" width="200" height="30" rx="5" fill="#E6FFFA" stroke="#319795" stroke-width="2"></rect>
+                                    <text x="150" y="90" text-anchor="middle" fill="#2C7A7B">自注意力层</text>
+                                </g>
+                                
+                                <!-- 路由器层 -->
+                                <g class="router-layer">
+                                    <rect x="90" y="120" width="120" height="25" rx="5" fill="#FEEBC8" stroke="#DD6B20" stroke-width="2"></rect>
+                                    <text x="150" y="138" text-anchor="middle" fill="#C05621">路由器</text>
+                                </g>
+                                
+                                <!-- 专家层 -->
+                                <g class="experts-layer">
+                                    <rect x="30" y="165" width="50" height="25" rx="5" fill="#EBF4FF" stroke="#3182CE" stroke-width="2" class="expert" id="expert1"></rect>
+                                    <text x="55" y="183" text-anchor="middle" fill="#2C5282" font-size="10">专家 1</text>
+                                    
+                                    <rect x="95" y="165" width="50" height="25" rx="5" fill="#EBF4FF" stroke="#3182CE" stroke-width="2" class="expert" id="expert2"></rect>
+                                    <text x="120" y="183" text-anchor="middle" fill="#2C5282" font-size="10">专家 2</text>
+                                    
+                                    <rect x="160" y="165" width="50" height="25" rx="5" fill="#EBF4FF" stroke="#3182CE" stroke-width="2" class="expert" id="expert3"></rect>
+                                    <text x="185" y="183" text-anchor="middle" fill="#2C5282" font-size="10">专家 3</text>
+                                    
+                                    <rect x="225" y="165" width="50" height="25" rx="5" fill="#EBF4FF" stroke="#3182CE" stroke-width="2" class="expert" id="expert4"></rect>
+                                    <text x="250" y="183" text-anchor="middle" fill="#2C5282" font-size="10">专家 4</text>
+                                </g>
+                                
+                                <!-- 输出层 -->
+                                <g class="output-layer">
+                                    <rect x="50" y="210" width="200" height="30" rx="5" fill="#F0FFF4" stroke="#38A169" stroke-width="2"></rect>
+                                    <text x="150" y="230" text-anchor="middle" fill="#276749">输出</text>
+                                </g>
+                                
+                                <!-- 连接线 -->
+                                <path d="M150 50 L150 70" stroke="#4A5568" stroke-width="2"></path>
+                                <path d="M150 100 L150 120" stroke="#4A5568" stroke-width="2"></path>
+                                
+                                <!-- 路由器到专家的动态连接线，会通过JS控制显示 -->
+                                <path id="route-to-expert1" d="M150 145 L55 165" stroke="#DD6B20" stroke-width="2" stroke-dasharray="4" style="opacity: 0.3;"></path>
+                                <path id="route-to-expert2" d="M150 145 L120 165" stroke="#DD6B20" stroke-width="2" stroke-dasharray="4" style="opacity: 0.3;"></path>
+                                <path id="route-to-expert3" d="M150 145 L185 165" stroke="#DD6B20" stroke-width="2" stroke-dasharray="4" style="opacity: 0.3;"></path>
+                                <path id="route-to-expert4" d="M150 145 L250 165" stroke="#DD6B20" stroke-width="2" stroke-dasharray="4" style="opacity: 0.3;"></path>
+                                
+                                <!-- 专家到输出的连接 -->
+                                <path d="M55 190 L150 210" stroke="#4A5568" stroke-width="2" style="opacity: 0.3;" id="expert1-to-output"></path>
+                                <path d="M120 190 L150 210" stroke="#4A5568" stroke-width="2" style="opacity: 0.3;" id="expert2-to-output"></path>
+                                <path d="M185 190 L150 210" stroke="#4A5568" stroke-width="2" style="opacity: 0.3;" id="expert3-to-output"></path>
+                                <path d="M250 190 L150 210" stroke="#4A5568" stroke-width="2" style="opacity: 0.3;" id="expert4-to-output"></path>
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+                
+                <p class="text-lg mb-4">在推理阶段，MoE 架构只激活选定的专家，而非全部参数，这使得尽管总参数量更大，实际计算量却可能更小，从而实现更快的推理速度。</p>
+                
+                <div class="flex justify-center mt-8">
+                    <div class="rounded-lg overflow-hidden shadow-lg">
+                        <a href="https://blog.dailydoseofds.com/p/transformer-vs-mixture-of-experts">查看 Daily Dose of Data Science 原文插图 ↗</a>
+                        <p class="text-center text-gray-600 italic py-2">解码器结构对比</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 多层解码器中的专家选择机制 -->
+        <section class="mb-16 reveal-section">
+            <div class="bg-white rounded-xl shadow-lg p-8 mb-8">
+                <h2 class="text-2xl font-semibold text-blue-600 mb-4">多层解码器中的专家选择机制</h2>
+                <p class="text-lg mb-4">大语言模型通常包含多层解码器，在 MoE 架构中：</p>
+                
+                <ul class="list-disc pl-6 text-lg mb-6 space-y-2">
+                    <li>文本在穿过不同层时会被路由到不同的专家组合</li>
+                    <li>同一层内，不同的 token（词元）也会被分配给不同的专家处理</li>
+                </ul>
+                
+                <p class="text-lg mb-6">这种动态选择机制使模型能够更灵活地处理各种语言任务。但关键问题来了：模型如何决定哪些专家最适合处理特定的输入？</p>
+                
+                <p class="text-lg mb-4 font-medium text-purple-700">这就引出了 MoE 架构中的核心组件——路由器(Router)。</p>
+                
+                <div class="flex justify-center mt-8">
+                    <div class="rounded-lg overflow-hidden shadow-lg">
+                        <a href="https://blog.dailydoseofds.com/p/transformer-vs-mixture-of-experts">查看 Daily Dose of Data Science 原文插图 ↗</a>
+                        <p class="text-center text-gray-600 italic py-2">多层专家选择示意图</p>
+                    </div>
+                </div>
+                
+                <!-- 多层动画展示 -->
+                <div class="mt-10 p-4 bg-gray-50 rounded-lg shadow-inner">
+                    <h3 class="text-xl font-semibold text-center mb-6">多层专家选择动画展示</h3>
+                    
+                    <div class="relative" style="height: 400px;">
+                        <!-- 替换SVG为Canvas元素 -->
+                        <div id="moe-animation-container" class="w-full h-full"></div>
+                    </div>
+                    <p class="text-center text-gray-600 italic py-2">不同 token 在穿过模型层时被不同专家处理的示意</p>
+                </div>
+
+                <!-- 添加p5.js库 -->
+                <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.6.0/p5.min.js"></script>
+                
+                <script>
+                    // 当p5.js加载完成后创建动画实例
+                    let moeAnimation;
+                    
+                    // 在页面加载完成后初始化p5.js
+                    document.addEventListener('DOMContentLoaded', function() {
+                        // 创建p5实例并将其绑定到特定容器
+                        moeAnimation = new p5(moeSketch, 'moe-animation-container');
+                    });
+                    
+                    // p5.js主要绘图函数
+                    function moeSketch(p) {
+                        // 定义颜色和样式
+                        const colors = {
+                            background: p.color(249, 250, 251),
+                            router: p.color(221, 107, 32, 200),
+                            routerStroke: p.color(123, 52, 30),
+                            expert: p.color(235, 244, 255),
+                            expertStroke: p.color(49, 130, 206),
+                            expertHighlight: p.color(186, 230, 253),
+                            
+                            // 增强Token A的颜色
+                            tokenA: p.color(254, 215, 226),
+                            tokenAStroke: p.color(213, 63, 140),
+                            tokenAText: p.color(112, 36, 89), // 深紫色文本
+                            tokenAPath: p.color(213, 63, 140, 180),
+                            
+                            // 增强Token B的颜色
+                            tokenB: p.color(255, 226, 236), // 稍微不同的粉色
+                            tokenBStroke: p.color(213, 63, 140),
+                            tokenBText: p.color(112, 36, 89), // 深紫色文本
+                            tokenBPath: p.color(213, 63, 140, 180),
+                            
+                            // 增强输出A的颜色
+                            outputA: p.color(240, 255, 244),
+                            outputAStroke: p.color(56, 161, 105),
+                            outputAText: p.color(39, 103, 73), // 深绿色文本
+                            outputAPath: p.color(56, 161, 105, 180),
+                            
+                            // 增强输出B的颜色
+                            outputB: p.color(230, 255, 237), // 稍微不同的绿色
+                            outputBStroke: p.color(56, 161, 105),
+                            outputBText: p.color(39, 103, 73), // 深绿色文本
+                            outputBPath: p.color(56, 161, 105, 180),
+                            
+                            text: p.color(26, 32, 44)
+                        };
+                        
+                        // 布局参数
+                        let width, height;
+                        const experts = {
+                            layer1: [],
+                            layer2: [],
+                            layer3: []
+                        };
+                        const routers = [];
+                        const tokens = [];
+                        const outputs = [];
+                        
+                        // 动画状态
+                        let activeExperts = {
+                            layer1: null,
+                            layer1B: null,
+                            layer2: null,
+                            layer2B: null,
+                            layer3: null,
+                            layer3B: null
+                        };
+                        
+                        let activePaths = {
+                            tokenAToLayer1: null,
+                            layer1ToLayer2: null,
+                            layer2ToLayer3: null,
+                            layer3ToOutputA: true,
+                            
+                            tokenBToLayer1: null,
+                            layer1BToLayer2B: null,
+                            layer2BToLayer3B: null,
+                            layer3BToOutputB: null
+                        };
+                        
+                        // 动画周期
+                        let animationTimer = 0;
+                        const animationCycleDuration = 3000; // 3秒一个周期
+                        let showBPath = false;
+                        
+                        // p5.js设置函数
+                        p.setup = function() {
+                            // 创建Canvas并获取容器尺寸
+                            const container = document.getElementById('moe-animation-container');
+                            width = container.offsetWidth;
+                            height = container.offsetHeight;
+                            p.createCanvas(width, height);
+                            
+                            // 初始化布局元素
+                            initializeLayout();
+                            
+                            // 启动第一次动画
+                            resetAnimation();
+                        };
+                        
+                        // 初始化布局
+                        function initializeLayout() {
+                            // 创建路由器
+                            const routerWidth = width * 0.18;
+                            const routerHeight = height * 0.1;
+                            const routerY = height * 0.15;
+                            
+                            routers.push({
+                                x: width * 0.17,
+                                y: routerY,
+                                width: routerWidth,
+                                height: routerHeight,
+                                label: '层1 路由器'
+                            });
+                            
+                            routers.push({
+                                x: width * 0.42,
+                                y: routerY,
+                                width: routerWidth,
+                                height: routerHeight,
+                                label: '层2 路由器'
+                            });
+                            
+                            routers.push({
+                                x: width * 0.67,
+                                y: routerY,
+                                width: routerWidth,
+                                height: routerHeight,
+                                label: '层3 路由器'
+                            });
+                            
+                            // 创建专家
+                            const expertWidth = width * 0.04;
+                            const expertHeight = height * 0.06;
+                            const expertY = height * 0.32;
+                            const expertSpacing = expertWidth * 1.4;
+                            
+                            // 层1专家
+                            for (let i = 0; i < 4; i++) {
+                                experts.layer1.push({
+                                    x: routers[0].x + (i * expertSpacing),
+                                    y: expertY,
+                                    width: expertWidth,
+                                    height: expertHeight,
+                                    label: `专家${i+1}`,
+                                    active: false
+                                });
+                            }
+                            
+                            // 层2专家
+                            for (let i = 0; i < 4; i++) {
+                                experts.layer2.push({
+                                    x: routers[1].x + (i * expertSpacing),
+                                    y: expertY,
+                                    width: expertWidth,
+                                    height: expertHeight,
+                                    label: `专家${i+1}`,
+                                    active: false
+                                });
+                            }
+                            
+                            // 层3专家
+                            for (let i = 0; i < 4; i++) {
+                                experts.layer3.push({
+                                    x: routers[2].x + (i * expertSpacing),
+                                    y: expertY,
+                                    width: expertWidth,
+                                    height: expertHeight,
+                                    label: `专家${i+1}`,
+                                    active: false
+                                });
+                            }
+                            
+                            // 创建token
+                            const tokenWidth = width * 0.06;
+                            const tokenHeight = height * 0.06;
+                            
+                            tokens.push({
+                                x: width * 0.05,
+                                y: height * 0.45,
+                                width: tokenWidth,
+                                height: tokenHeight,
+                                label: 'Token A'
+                            });
+                            
+                            tokens.push({
+                                x: width * 0.05,
+                                y: height * 0.55,
+                                width: tokenWidth,
+                                height: tokenHeight,
+                                label: 'Token B'
+                            });
+                            
+                            // 创建输出
+                            outputs.push({
+                                x: width * 0.9,
+                                y: height * 0.45,
+                                width: tokenWidth,
+                                height: tokenHeight,
+                                label: '输出 A'
+                            });
+                            
+                            outputs.push({
+                                x: width * 0.9,
+                                y: height * 0.55,
+                                width: tokenWidth,
+                                height: tokenHeight,
+                                label: '输出 B'
+                            });
+                        }
+                        
+                        // 重置动画状态
+                        function resetAnimation() {
+                            // 随机选择要高亮的专家
+                            activeExperts.layer1 = Math.floor(p.random(4));
+                            activeExperts.layer2 = Math.floor(p.random(4));
+                            activeExperts.layer3 = Math.floor(p.random(4));
+                            
+                            // 对Token B选择不同的专家
+                            do {
+                                activeExperts.layer1B = Math.floor(p.random(4));
+                            } while (activeExperts.layer1B === activeExperts.layer1);
+                            
+                            do {
+                                activeExperts.layer2B = Math.floor(p.random(4));
+                            } while (activeExperts.layer2B === activeExperts.layer2);
+                            
+                            do {
+                                activeExperts.layer3B = Math.floor(p.random(4));
+                            } while (activeExperts.layer3B === activeExperts.layer3);
+                            
+                            // 是否显示Token B的路径 (60%概率)
+                            showBPath = p.random() > 0.4;
+                            
+                            // 激活选定的专家
+                            experts.layer1.forEach((expert, i) => {
+                                expert.active = (i === activeExperts.layer1) || (showBPath && i === activeExperts.layer1B);
+                            });
+                            
+                            experts.layer2.forEach((expert, i) => {
+                                expert.active = (i === activeExperts.layer2) || (showBPath && i === activeExperts.layer2B);
+                            });
+                            
+                            experts.layer3.forEach((expert, i) => {
+                                expert.active = (i === activeExperts.layer3) || (showBPath && i === activeExperts.layer3B);
+                            });
+                            
+                            // 激活路径
+                            activePaths.tokenAToLayer1 = activeExperts.layer1;
+                            activePaths.layer1ToLayer2 = {from: activeExperts.layer1, to: activeExperts.layer2};
+                            activePaths.layer2ToLayer3 = {from: activeExperts.layer2, to: activeExperts.layer3};
+                            activePaths.layer3ToOutputA = true;
+                            
+                            // Token B路径
+                            if (showBPath) {
+                                activePaths.tokenBToLayer1 = activeExperts.layer1B;
+                                activePaths.layer1BToLayer2B = {from: activeExperts.layer1B, to: activeExperts.layer2B};
+                                activePaths.layer2BToLayer3B = {from: activeExperts.layer2B, to: activeExperts.layer3B};
+                                activePaths.layer3BToOutputB = true;
+                            } else {
+                                activePaths.tokenBToLayer1 = null;
+                                activePaths.layer1BToLayer2B = null;
+                                activePaths.layer2BToLayer3B = null;
+                                activePaths.layer3BToOutputB = null;
+                            }
+                            
+                            // 重置动画计时器
+                            animationTimer = 0;
+                        }
+                        
+                        // p5.js绘图函数，每帧调用
+                        p.draw = function() {
+                            p.background(colors.background);
+                            
+                            // 绘制各种元素
+                            drawRouters();
+                            drawExperts();
+                            drawTokens();
+                            drawOutputs();
+                            drawPaths();
+                            
+                            // 更新动画时间
+                            animationTimer += p.deltaTime;
+                            if (animationTimer >= animationCycleDuration) {
+                                resetAnimation();
+                            }
+                        };
+                        
+                        // 绘制路由器
+                        function drawRouters() {
+                            p.push();
+                            p.fill(colors.router);
+                            p.stroke(colors.routerStroke);
+                            p.strokeWeight(2);
+                            
+                            // 绘制路由器标题
+                            p.textAlign(p.CENTER, p.TOP);
+                            p.fill(colors.text);
+                            p.noStroke();
+                            p.textSize(width * 0.018);
+                            p.textStyle(p.BOLD);
+                            
+                            p.text('层 1', routers[0].x + routers[0].width/2, height * 0.08);
+                            p.text('层 2', routers[1].x + routers[1].width/2, height * 0.08);
+                            p.text('层 3', routers[2].x + routers[2].width/2, height * 0.08);
+                            
+                            // 绘制路由器框
+                            routers.forEach(router => {
+                                p.fill(colors.router);
+                                p.stroke(colors.routerStroke);
+                                p.strokeWeight(2);
+                                p.rect(router.x, router.y, router.width, router.height, 8);
+                                
+                                p.fill(colors.routerStroke);
+                                p.noStroke();
+                                p.textAlign(p.CENTER, p.CENTER);
+                                p.textSize(width * 0.014);
+                                p.text(router.label, router.x + router.width/2, router.y + router.height/2);
+                            });
+                            p.pop();
+                        }
+                        
+                        // 绘制专家
+                        function drawExperts() {
+                            p.push();
+                            p.textSize(width * 0.01);
+                            p.textAlign(p.CENTER, p.CENTER);
+                            
+                            // 绘制各层专家
+                            for (const layer in experts) {
+                                experts[layer].forEach((expert, i) => {
+                                    // 选择填充颜色 (激活状态 vs 普通状态)
+                                    if (expert.active) {
+                                        p.fill(colors.expertHighlight);
+                                        p.stroke(colors.expertStroke);
+                                        p.strokeWeight(3);
+                                    } else {
+                                        p.fill(colors.expert);
+                                        p.stroke(colors.expertStroke);
+                                        p.strokeWeight(2);
+                                    }
+                                    
+                                    // 为Token B的专家路径使用特殊颜色
+                                    if (showBPath) {
+                                        if ((layer === 'layer1' && i === activeExperts.layer1B) ||
+                                            (layer === 'layer2' && i === activeExperts.layer2B) ||
+                                            (layer === 'layer3' && i === activeExperts.layer3B)) {
+                                            p.stroke(colors.tokenAStroke);
+                                        }
+                                    }
+                                    
+                                    p.rect(expert.x, expert.y, expert.width, expert.height, 4);
+                                    
+                                    p.fill(p.color(44, 82, 130));
+                                    p.noStroke();
+                                    p.text(expert.label, expert.x + expert.width/2, expert.y + expert.height/2);
+                                });
+                            }
+                            p.pop();
+                        }
+                        
+                        // 绘制Token
+                        function drawTokens() {
+                            p.push();
+                            p.textSize(width * 0.012);
+                            p.textAlign(p.CENTER, p.CENTER);
+                            
+                            // 分别绘制Token A和Token B，使用不同的样式以增强区分度
+                            // Token A
+                            p.fill(colors.tokenA);
+                            p.stroke(colors.tokenAStroke);
+                            p.strokeWeight(2);
+                            p.rect(tokens[0].x, tokens[0].y, tokens[0].width, tokens[0].height, 6);
+                            
+                            p.fill(colors.tokenAText);
+                            p.noStroke();
+                            p.textStyle(p.BOLD);
+                            p.text(tokens[0].label, tokens[0].x + tokens[0].width/2, tokens[0].y + tokens[0].height/2);
+                            
+                            // Token B - 使用稍微不同的样式
+                            p.fill(colors.tokenB);
+                            p.stroke(colors.tokenBStroke);
+                            p.strokeWeight(2);
+                            p.rect(tokens[1].x, tokens[1].y, tokens[1].width, tokens[1].height, 6);
+                            
+                            p.fill(colors.tokenBText);
+                            p.noStroke();
+                            p.textStyle(p.BOLD);
+                            p.text(tokens[1].label, tokens[1].x + tokens[1].width/2, tokens[1].y + tokens[1].height/2);
+                            
+                            p.pop();
+                        }
+                        
+                        // 绘制输出
+                        function drawOutputs() {
+                            p.push();
+                            p.textSize(width * 0.012);
+                            p.textAlign(p.CENTER, p.CENTER);
+                            
+                            // 分别绘制输出A和输出B，确保文本清晰可见
+                            // 输出A
+                            p.fill(colors.outputA);
+                            p.stroke(colors.outputAStroke);
+                            p.strokeWeight(2);
+                            p.rect(outputs[0].x, outputs[0].y, outputs[0].width, outputs[0].height, 6);
+                            
+                            p.fill(colors.outputAText);
+                            p.noStroke();
+                            p.textStyle(p.BOLD);
+                            p.text(outputs[0].label, outputs[0].x + outputs[0].width/2, outputs[0].y + outputs[0].height/2);
+                            
+                            // 输出B
+                            p.fill(colors.outputB);
+                            p.stroke(colors.outputBStroke);
+                            p.strokeWeight(2);
+                            p.rect(outputs[1].x, outputs[1].y, outputs[1].width, outputs[1].height, 6);
+                            
+                            p.fill(colors.outputBText);
+                            p.noStroke();
+                            p.textStyle(p.BOLD);
+                            p.text(outputs[1].label, outputs[1].x + outputs[1].width/2, outputs[1].y + outputs[1].height/2);
+                            
+                            p.pop();
+                        }
+                        
+                        // 绘制路径
+                        function drawPaths() {
+                            p.push();
+                            p.noFill();
+                            
+                            // 动画进度 (0-1)
+                            const progress = Math.min(1, animationTimer / (animationCycleDuration * 0.8));
+                            
+                            // 绘制Token A的路径
+                            if (activePaths.tokenAToLayer1 !== null) {
+                                const token = tokens[0];
+                                const expert = experts.layer1[activePaths.tokenAToLayer1];
+                                
+                                p.stroke(colors.tokenAPath);
+                                p.strokeWeight(2);
+                                drawAnimatedPath(
+                                    token.x + token.width, token.y + token.height/2,
+                                    expert.x + expert.width/2, expert.y + expert.height,
+                                    progress, 0.2, {controlPointY: -30}
+                                );
+                            }
+                            
+                            if (activePaths.layer1ToLayer2) {
+                                const expertFrom = experts.layer1[activePaths.layer1ToLayer2.from];
+                                const expertTo = experts.layer2[activePaths.layer1ToLayer2.to];
+                                
+                                p.stroke(colors.expertStroke);
+                                p.strokeWeight(2);
+                                drawAnimatedPath(
+                                    expertFrom.x + expertFrom.width/2, expertFrom.y + expertFrom.height/2,
+                                    expertTo.x + expertTo.width/2, expertTo.y + expertTo.height/2,
+                                    progress, 0.3, {controlPointY: 20}
+                                );
+                            }
+                            
+                            if (activePaths.layer2ToLayer3) {
+                                const expertFrom = experts.layer2[activePaths.layer2ToLayer3.from];
+                                const expertTo = experts.layer3[activePaths.layer2ToLayer3.to];
+                                
+                                p.stroke(colors.expertStroke);
+                                p.strokeWeight(2);
+                                drawAnimatedPath(
+                                    expertFrom.x + expertFrom.width/2, expertFrom.y + expertFrom.height/2,
+                                    expertTo.x + expertTo.width/2, expertTo.y + expertTo.height/2,
+                                    progress, 0.5, {controlPointY: 20}
+                                );
+                            }
+                            
+                            if (activePaths.layer3ToOutputA) {
+                                const expert = experts.layer3[activeExperts.layer3];
+                                const output = outputs[0];
+                                
+                                p.stroke(colors.outputAPath);
+                                p.strokeWeight(2);
+                                drawAnimatedPath(
+                                    expert.x + expert.width/2, expert.y + expert.height/2,
+                                    output.x, output.y + output.height/2,
+                                    progress, 0.7, {controlPointY: 20}
+                                );
+                            }
+                            
+                            // 绘制Token B的路径（如果激活）
+                            if (showBPath) {
+                                if (activePaths.tokenBToLayer1 !== null) {
+                                    const token = tokens[1];
+                                    const expert = experts.layer1[activePaths.tokenBToLayer1];
+                                    
+                                    p.stroke(colors.tokenBPath);  // 使用Token B特定的路径颜色
+                                    p.strokeWeight(2);
+                                    drawAnimatedPath(
+                                        token.x + token.width, token.y + token.height/2,
+                                        expert.x + expert.width/2, expert.y + expert.height,
+                                        progress, 0.25, {controlPointY: 30}  // 稍微错开动画时间
+                                    );
+                                }
+                                
+                                if (activePaths.layer1BToLayer2B) {
+                                    const expertFrom = experts.layer1[activePaths.layer1BToLayer2B.from];
+                                    const expertTo = experts.layer2[activePaths.layer1BToLayer2B.to];
+                                    
+                                    p.stroke(colors.tokenBPath);  // 使用一致的颜色
+                                    p.strokeWeight(2);
+                                    drawAnimatedPath(
+                                        expertFrom.x + expertFrom.width/2, expertFrom.y + expertFrom.height/2,
+                                        expertTo.x + expertTo.width/2, expertTo.y + expertTo.height/2,
+                                        progress, 0.35, {controlPointY: 40}  // 稍微错开动画时间
+                                    );
+                                }
+                                
+                                if (activePaths.layer2BToLayer3B) {
+                                    const expertFrom = experts.layer2[activePaths.layer2BToLayer3B.from];
+                                    const expertTo = experts.layer3[activePaths.layer2BToLayer3B.to];
+                                    
+                                    p.stroke(colors.tokenBPath);  // 使用一致的颜色
+                                    p.strokeWeight(2);
+                                    drawAnimatedPath(
+                                        expertFrom.x + expertFrom.width/2, expertFrom.y + expertFrom.height/2,
+                                        expertTo.x + expertTo.width/2, expertTo.y + expertTo.height/2,
+                                        progress, 0.55, {controlPointY: 40}  // 稍微错开动画时间
+                                    );
+                                }
+                                
+                                if (activePaths.layer3BToOutputB) {
+                                    const expert = experts.layer3[activeExperts.layer3B];
+                                    const output = outputs[1];
+                                    
+                                    p.stroke(colors.outputBPath);
+                                    p.strokeWeight(2);
+                                    drawAnimatedPath(
+                                        expert.x + expert.width/2, expert.y + expert.height/2,
+                                        output.x, output.y + output.height/2,
+                                        progress, 0.75, {controlPointY: 40}  // 稍微错开动画时间
+                                    );
+                                }
+                            }
+                            
+                            p.pop();
+                        }
+                        
+                        // 绘制动画路径，支持动画进度
+                        function drawAnimatedPath(x1, y1, x2, y2, globalProgress, startDelay, options = {}) {
+                            // 默认参数
+                            const opts = Object.assign({
+                                controlPointY: 0,
+                                dashLength: 4
+                            }, options);
+                            
+                            // 调整局部进度
+                            const segmentDuration = 0.3; // 每段路径动画占总动画的时间比例
+                            const localProgress = Math.max(0, Math.min(1, (globalProgress - startDelay) / segmentDuration));
+                            
+                            if (localProgress <= 0) return;
+                            
+                            // 控制点，创建曲线
+                            const ctrlX = (x1 + x2) / 2;
+                            const ctrlY = (y1 + y2) / 2 + opts.controlPointY;
+                            
+                            // 如果是完整路径
+                            if (localProgress >= 1) {
+                                // 绘制完整路径
+                                p.beginShape();
+                                p.vertex(x1, y1);
+                                p.quadraticVertex(ctrlX, ctrlY, x2, y2);
+                                p.endShape();
+                                return;
+                            }
+                            
+                            // 计算路径点
+                            const numPoints = 30;
+                            const points = [];
+                            
+                            for (let i = 0; i <= numPoints; i++) {
+                                const t = i / numPoints;
+                                // 二次贝塞尔曲线公式
+                                const x = (1-t)*(1-t)*x1 + 2*(1-t)*t*ctrlX + t*t*x2;
+                                const y = (1-t)*(1-t)*y1 + 2*(1-t)*t*ctrlY + t*t*y2;
+                                points.push({x, y});
+                            }
+                            
+                            // 计算到哪个点为止
+                            const endPoint = Math.floor(localProgress * points.length);
+                            
+                            // 绘制部分路径
+                            if (endPoint > 1) {
+                                p.beginShape();
+                                p.vertex(points[0].x, points[0].y);
+                                for (let i = 1; i < endPoint; i++) {
+                                    p.vertex(points[i].x, points[i].y);
+                                }
+                                p.endShape();
+                            }
+                        }
+                        
+                        // 窗口大小改变时调整Canvas大小
+                        p.windowResized = function() {
+                            const container = document.getElementById('moe-animation-container');
+                            width = container.offsetWidth;
+                            height = container.offsetHeight;
+                            p.resizeCanvas(width, height);
+                            initializeLayout();
+                        };
+                    }
+                </script>
+            </div>
+        </section>
+
+        <!-- 路由器机制详解 -->
+        <section class="mb-16 reveal-section">
+            <div class="bg-white rounded-xl shadow-lg p-8 mb-8">
+                <h2 class="text-2xl font-semibold text-blue-600 mb-4">路由器机制详解</h2>
+                <p class="text-lg mb-4">路由器本质上是一个多类分类器，它接收输入并计算该输入应该被分配给哪些专家。具体来说：</p>
+                
+                <ol class="list-decimal pl-6 text-lg mb-6 space-y-3">
+                    <li>路由器对每个输入 token 生成一组分数，表示将该 token 分配给各个专家的适合程度</li>
+                    <li>通过 softmax 函数将这些分数转换为概率分布</li>
+                    <li>选择得分最高的 K 个专家来处理该输入（常见的 K 值为 1 或 2）</li>
+                </ol>
+                
+                <p class="text-lg mb-6">路由器与整个网络一起训练，逐渐学习如何为不同类型的输入选择最合适的专家组合。</p>
+                
+                <div class="flex justify-center mt-8">
+                    <div class="rounded-lg overflow-hidden shadow-lg">
+                        <a href="https://blog.dailydoseofds.com/p/transformer-vs-mixture-of-experts">查看 Daily Dose of Data Science 原文插图 ↗</a>
+                        <p class="text-center text-gray-600 italic py-2">路由器工作机制</p>
+                    </div>
+                </div>
+                
+                <!-- 路由器工作流程动画 -->
+                <div class="mt-10 p-6 bg-gray-50 rounded-lg shadow-inner">
+                    <h3 class="text-xl font-semibold text-center mb-6">路由器决策流程</h3>
+                    
+                    <div class="flex flex-col md:flex-row items-center justify-between gap-6">
+                        <!-- 输入 token -->
+                        <div class="bg-white p-4 rounded-lg shadow-md w-full md:w-1/4">
+                            <h4 class="text-lg font-medium text-purple-700 mb-3">输入 Token</h4>
+                            <div class="p-3 bg-pink-50 rounded border border-pink-200" id="input-token">
+                                <p class="text-center font-mono">"大模型"</p>
+                            </div>
+                        </div>
+                        
+                        <!-- 路由器分数 -->
+                        <div class="bg-white p-4 rounded-lg shadow-md w-full md:w-1/4">
+                            <h4 class="text-lg font-medium text-orange-700 mb-3">路由器评分</h4>
+                            <div class="space-y-2">
+                                <div class="flex justify-between items-center">
+                                    <span>专家 1:</span>
+                                    <div class="w-3/5 bg-gray-200 rounded-full h-4">
+                                        <div id="score-expert1" class="bg-blue-500 h-4 rounded-full" style="width: 15%"></div>
+                                    </div>
+                                    <span id="score-value1" class="w-10 text-right">0.15</span>
+                                </div>
+                                <div class="flex justify-between items-center">
+                                    <span>专家 2:</span>
+                                    <div class="w-3/5 bg-gray-200 rounded-full h-4">
+                                        <div id="score-expert2" class="bg-blue-500 h-4 rounded-full" style="width: 45%"></div>
+                                    </div>
+                                    <span id="score-value2" class="w-10 text-right">0.45</span>
+                                </div>
+                                <div class="flex justify-between items-center">
+                                    <span>专家 3:</span>
+                                    <div class="w-3/5 bg-gray-200 rounded-full h-4">
+                                        <div id="score-expert3" class="bg-blue-500 h-4 rounded-full" style="width: 25%"></div>
+                                    </div>
+                                    <span id="score-value3" class="w-10 text-right">0.25</span>
+                                </div>
+                                <div class="flex justify-between items-center">
+                                    <span>专家 4:</span>
+                                    <div class="w-3/5 bg-gray-200 rounded-full h-4">
+                                        <div id="score-expert4" class="bg-blue-500 h-4 rounded-full" style="width: 15%"></div>
+                                    </div>
+                                    <span id="score-value4" class="w-10 text-right">0.15</span>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- 专家选择 -->
+                        <div class="bg-white p-4 rounded-lg shadow-md w-full md:w-1/4">
+                            <h4 class="text-lg font-medium text-blue-700 mb-3">Top-K 选择 (K=2)</h4>
+                            <div class="space-y-2" id="selected-experts">
+                                <div class="p-3 bg-blue-100 rounded border border-blue-300 flex justify-between items-center">
+                                    <span>专家 2</span>
+                                    <span class="font-semibold">45%</span>
+                                </div>
+                                <div class="p-3 bg-blue-100 rounded border border-blue-300 flex justify-between items-center">
+                                    <span>专家 3</span>
+                                    <span class="font-semibold">25%</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-6 flex justify-center">
+                        <button id="simulate-router" class="bg-purple-600 hover:bg-purple-700 text-white font-bold py-2 px-6 rounded-full shadow-lg transition duration-300 transform hover:scale-105">
+                            模拟新输入
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 训练挑战与解决方案 -->
+        <section class="mb-16 reveal-section">
+            <div class="bg-white rounded-xl shadow-lg p-8 mb-8">
+                <h2 class="text-2xl font-semibold text-blue-600 mb-4">训练挑战与解决方案</h2>
+                
+                <!-- 挑战1：专家偏好问题 -->
+                <div class="mb-10">
+                    <h3 class="text-xl font-semibold text-purple-700 mb-3">挑战 1：专家偏好问题</h3>
+                    <p class="text-lg mb-4">MoE 模型在训练初期容易出现"马太效应"：</p>
+                    
+                    <ul class="list-disc pl-6 text-lg mb-6 space-y-2">
+                        <li>模型初始随机选择了"专家 2"处理某类输入</li>
+                        <li>该专家通过处理这类输入而变得更擅长</li>
+                        <li>因表现更好，它在后续更可能再次被选中处理同类输入</li>
+                        <li>专家继续学习并变得更加专业</li>
+                        <li>形成正反馈循环</li>
+                    </ul>
+                    
+                    <p class="text-lg mb-6">这种情况会导致少数专家垄断大部分训练机会，而其他专家因缺乏训练而能力受限，无法充分发挥 MoE 架构的潜力。</p>
+                    
+                    <div class="flex justify-center mt-8">
+                        <div class="rounded-lg overflow-hidden shadow-lg">
+                            <a href="https://blog.dailydoseofds.com/p/transformer-vs-mixture-of-experts">查看 Daily Dose of Data Science 原文插图 ↗</a>
+                            <p class="text-center text-gray-600 italic py-2">专家偏好问题示意图</p>
+                        </div>
+                    </div>
+                    
+                    <!-- 专家偏好问题动画 -->
+                    <div class="mt-10 p-6 bg-gray-50 rounded-lg shadow-inner">
+                        <h4 class="text-lg font-medium text-center mb-6">专家偏好问题动画展示</h4>
+                        
+                        <div class="grid grid-cols-4 gap-4 mb-6">
+                            <div class="col-span-4 md:col-span-1 flex flex-col items-center">
+                                <div class="font-medium mb-2">训练轮次</div>
+                                <div class="text-2xl font-bold text-purple-700" id="train-iteration">1</div>
+                            </div>
+                            
+                            <div class="col-span-4 md:col-span-3">
+                                <div class="mb-3 font-medium">专家使用频率</div>
+                                <div class="space-y-4">
+                                    <div class="flex items-center">
+                                        <div class="w-20 text-right mr-3">专家 1:</div>
+                                        <div class="w-full bg-gray-200 rounded-full h-6">
+                                            <div id="expert1-usage" class="bg-blue-500 h-6 rounded-full" style="width: 25%"></div>
+                                        </div>
+                                        <div class="w-16 text-right ml-3" id="expert1-percent">25%</div>
+                                    </div>
+                                    <div class="flex items-center">
+                                        <div class="w-20 text-right mr-3">专家 2:</div>
+                                        <div class="w-full bg-gray-200 rounded-full h-6">
+                                            <div id="expert2-usage" class="bg-blue-500 h-6 rounded-full" style="width: 25%"></div>
+                                        </div>
+                                        <div class="w-16 text-right ml-3" id="expert2-percent">25%</div>
+                                    </div>
+                                    <div class="flex items-center">
+                                        <div class="w-20 text-right mr-3">专家 3:</div>
+                                        <div class="w-full bg-gray-200 rounded-full h-6">
+                                            <div id="expert3-usage" class="bg-blue-500 h-6 rounded-full" style="width: 25%"></div>
+                                        </div>
+                                        <div class="w-16 text-right ml-3" id="expert3-percent">25%</div>
+                                    </div>
+                                    <div class="flex items-center">
+                                        <div class="w-20 text-right mr-3">专家 4:</div>
+                                        <div class="w-full bg-gray-200 rounded-full h-6">
+                                            <div id="expert4-usage" class="bg-blue-500 h-6 rounded-full" style="width: 25%"></div>
+                                        </div>
+                                        <div class="w-16 text-right ml-3" id="expert4-percent">25%</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="flex justify-between">
+                            <button id="reset-training" class="bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-6 rounded-full shadow-lg transition duration-300">
+                                重置训练
+                            </button>
+                            <div class="inline-flex">
+                                <button id="pause-training" class="bg-yellow-500 hover:bg-yellow-600 text-white font-bold py-2 px-6 rounded-l-full shadow-lg transition duration-300">
+                                    暂停
+                                </button>
+                                <button id="continue-training" class="bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-6 rounded-r-full shadow-lg transition duration-300">
+                                    继续
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 挑战2：专家负载不平衡 -->
+                <div>
+                    <h3 class="text-xl font-semibold text-purple-700 mb-3">挑战 2：专家负载不平衡</h3>
+                    <p class="text-lg mb-4">即使采用了噪声和截断策略，某些专家仍可能处理过多的 token，而其他专家则训练不足。</p>
+                    
+                    <p class="text-lg mb-4">为解决这个问题，MoE 模型引入了<strong>容量限制</strong>机制：</p>
+                    
+                    <ul class="list-disc pl-6 text-lg mb-6 space-y-2">
+                        <li>为每个专家设定一个处理 token 的最大数量（容量上限）</li>
+                        <li>当某专家达到此限制时，后续本应分配给它的 token 会被重定向到得分次高的专家</li>
+                        <li>这确保了训练负载在专家之间的相对均衡分布</li>
+                    </ul>
+                    
+                    <!-- 容量限制可视化 -->
+                    <div class="mt-6 p-6 bg-gray-50 rounded-lg shadow-inner">
+                        <h4 class="text-lg font-medium text-center mb-6">专家容量限制演示</h4>
+                        
+                        <div class="grid grid-cols-4 gap-4 mb-6">
+                            <div class="bg-white p-4 rounded-lg shadow-md text-center">
+                                <h5 class="font-medium mb-2">专家 1</h5>
+                                <div class="relative pt-1">
+                                    <div class="flex mb-2 items-center justify-between">
+                                        <div>
+                                            <span id="expert1-count" class="text-xs font-semibold inline-block text-blue-600">
+                                                3/5
+                                            </span>
+                                        </div>
+                                        <div class="text-right">
+                                            <span class="text-xs font-semibold inline-block text-blue-600">
+                                                容量
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <div class="overflow-hidden h-4 text-xs flex rounded bg-blue-200">
+                                        <div id="expert1-load" style="width: 60%" class="shadow-none flex flex-col text-center whitespace-nowrap text-white justify-center bg-blue-500"></div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="bg-white p-4 rounded-lg shadow-md text-center">
+                                <h5 class="font-medium mb-2">专家 2</h5>
+                                <div class="relative pt-1">
+                                    <div class="flex mb-2 items-center justify-between">
+                                        <div>
+                                            <span id="expert2-count" class="text-xs font-semibold inline-block text-blue-600">
+                                                5/5
+                                            </span>
+                                        </div>
+                                        <div class="text-right">
+                                            <span class="text-xs font-semibold inline-block text-blue-600">
+                                                容量
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <div class="overflow-hidden h-4 text-xs flex rounded bg-blue-200">
+                                        <div id="expert2-load" style="width: 100%" class="shadow-none flex flex-col text-center whitespace-nowrap text-white justify-center bg-blue-500"></div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="bg-white p-4 rounded-lg shadow-md text-center">
+                                <h5 class="font-medium mb-2">专家 3</h5>
+                                <div class="relative pt-1">
+                                    <div class="flex mb-2 items-center justify-between">
+                                        <div>
+                                            <span id="expert3-count" class="text-xs font-semibold inline-block text-blue-600">
+                                                2/5
+                                            </span>
+                                        </div>
+                                        <div class="text-right">
+                                            <span class="text-xs font-semibold inline-block text-blue-600">
+                                                容量
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <div class="overflow-hidden h-4 text-xs flex rounded bg-blue-200">
+                                        <div id="expert3-load" style="width: 40%" class="shadow-none flex flex-col text-center whitespace-nowrap text-white justify-center bg-blue-500"></div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="bg-white p-4 rounded-lg shadow-md text-center">
+                                <h5 class="font-medium mb-2">专家 4</h5>
+                                <div class="relative pt-1">
+                                    <div class="flex mb-2 items-center justify-between">
+                                        <div>
+                                            <span id="expert4-count" class="text-xs font-semibold inline-block text-blue-600">
+                                                4/5
+                                            </span>
+                                        </div>
+                                        <div class="text-right">
+                                            <span class="text-xs font-semibold inline-block text-blue-600">
+                                                容量
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <div class="overflow-hidden h-4 text-xs flex rounded bg-blue-200">
+                                        <div id="expert4-load" style="width: 80%" class="shadow-none flex flex-col text-center whitespace-nowrap text-white justify-center bg-blue-500"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="mt-4 p-4 bg-white rounded-lg shadow-md">
+                            <div class="text-center font-medium mb-3">Token 分配过程</div>
+                            <div id="token-allocation-log" class="font-mono text-sm bg-gray-100 p-3 rounded h-32 overflow-y-auto">
+                                <!-- 日志内容将通过 JavaScript 动态添加 -->
+                                <div class="text-gray-600">点击"分配新 Token"按钮开始演示...</div>
+                            </div>
+                        </div>
+                        
+                        <div class="mt-6 flex justify-center">
+                            <button id="allocate-token" class="bg-purple-600 hover:bg-purple-700 text-white font-bold py-2 px-6 rounded-full shadow-lg transition duration-300 transform hover:scale-105">
+                                分配新 Token
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 解决方案1：噪声与截断策略 -->
+                <div class="mb-10">
+                    <h3 class="text-xl font-semibold text-blue-700 mb-3">解决方案 1：噪声与截断策略</h3>
+                    <p class="text-lg mb-4">为解决专家偏好问题，研究人员采用了两步策略：</p>
+                    
+                    <div class="grid md:grid-cols-2 gap-6 mb-6">
+                        <div class="bg-blue-50 p-6 rounded-lg shadow-md">
+                            <h4 class="text-lg font-medium text-blue-700 mb-3">1. 添加噪声</h4>
+                            <p class="mb-4">在路由器的输出 logits 中加入随机噪声，这样即使非最优专家也有机会获得较高分数，增加被选中的可能性。</p>
+                            
+                            <div class="mt-4 p-4 bg-white rounded-lg shadow-inner">
+                                <div class="text-center mb-2 font-medium">路由分数 + 随机噪声</div>
+                                <svg width="100%" height="120" viewBox="0 0 400 120">
+                                    <!-- 原始分数 -->
+                                    <g class="original-scores">
+                                        <rect x="50" y="20" width="50" height="40" rx="3" fill="#EBF4FF" stroke="#3182CE" stroke-width="1"></rect>
+                                        <text x="75" y="45" text-anchor="middle" fill="#2C5282" font-size="12">0.6</text>
+                                        
+                                        <rect x="120" y="50" width="50" height="20" rx="3" fill="#EBF4FF" stroke="#3182CE" stroke-width="1"></rect>
+                                        <text x="145" y="65" text-anchor="middle" fill="#2C5282" font-size="12">0.2</text>
+                                        
+                                        <rect x="190" y="60" width="50" height="10" rx="3" fill="#EBF4FF" stroke="#3182CE" stroke-width="1"></rect>
+                                        <text x="215" y="68" text-anchor="middle" fill="#2C5282" font-size="10">0.1</text>
+                                        
+                                        <rect x="260" y="60" width="50" height="10" rx="3" fill="#CBD5E0" stroke="#A0AEC0" stroke-width="1"></rect>
+                                        <text x="285" y="68" text-anchor="middle" fill="#4A5568" font-size="10">0.0</text>
+                                    </g>
+                                    
+                                    <!-- 噪声 -->
+                                    <g class="noise" id="noise-bars">
+                                        <rect x="50" y="10" width="50" height="10" rx="3" fill="#FED7E2" stroke="#D53F8C" stroke-width="1"></rect>
+                                        <text x="75" y="18" text-anchor="middle" fill="#702459" font-size="8">+0.05</text>
+                                        
+                                        <rect x="120" y="40" width="50" height="10" rx="3" fill="#FED7E2" stroke="#D53F8C" stroke-width="1"></rect>
+                                        <text x="145" y="48" text-anchor="middle" fill="#702459" font-size="8">+0.08</text>
+                                        
+                                        <rect x="190" y="50" width="50" height="10" rx="3" fill="#FED7E2" stroke="#D53F8C" stroke-width="1"></rect>
+                                        <text x="215" y="58" text-anchor="middle" fill="#702459" font-size="8">+0.12</text>
+                                        
+                                        <rect x="260" y="50" width="50" height="10" rx="3" fill="#FED7E2" stroke="#D53F8C" stroke-width="1"></rect>
+                                        <text x="285" y="58" text-anchor="middle" fill="#702459" font-size="8">+0.07</text>
+                                    </g>
+                                    
+                                    <!-- 标签 -->
+                                    <text x="75" y="90" text-anchor="middle" fill="#1A202C" font-size="12">专家 1</text>
+                                    <text x="145" y="90" text-anchor="middle" fill="#1A202C" font-size="12">专家 2</text>
+                                    <text x="215" y="90" text-anchor="middle" fill="#1A202C" font-size="12">专家 3</text>
+                                    <text x="285" y="90" text-anchor="middle" fill="#1A202C" font-size="12">专家 4</text>
+                                </svg>
+                            </div>
+                        </div>
+                        
+                        <div class="bg-blue-50 p-6 rounded-lg shadow-md">
+                            <h4 class="text-lg font-medium text-blue-700 mb-3">2. Top-K 截断</h4>
+                            <p class="mb-4">仅保留分数最高的 K 个专家的 logits 值，将其余专家的 logits 设为负无穷大。经过 softmax 后，这些被截断的专家得分变为零，确保只有选定的 K 个专家参与计算。</p>
+                            
+                            <div class="mt-4 p-4 bg-white rounded-lg shadow-inner">
+                                <div class="text-center mb-2 font-medium">Top-2 截断后的分数</div>
+                                <svg width="100%" height="120" viewBox="0 0 400 120">
+                                    <!-- 截断后分数 -->
+                                    <g class="truncated-scores" id="truncated-bars">
+                                        <rect x="50" y="20" width="50" height="40" rx="3" fill="#C6F6D5" stroke="#38A169" stroke-width="2"></rect>
+                                        <text x="75" y="45" text-anchor="middle" fill="#276749" font-size="12">0.7</text>
+                                        
+                                        <rect x="120" y="40" width="50" height="30" rx="3" fill="#C6F6D5" stroke="#38A169" stroke-width="2"></rect>
+                                        <text x="145" y="60" text-anchor="middle" fill="#276749" font-size="12">0.3</text>
+                                        
+                                        <rect x="190" y="60" width="50" height="10" rx="3" fill="#CBD5E0" stroke="#A0AEC0" stroke-width="1"></rect>
+                                        <text x="215" y="68" text-anchor="middle" fill="#4A5568" font-size="10">0.0</text>
+                                        
+                                        <rect x="260" y="60" width="50" height="10" rx="3" fill="#CBD5E0" stroke="#A0AEC0" stroke-width="1"></rect>
+                                        <text x="285" y="68" text-anchor="middle" fill="#4A5568" font-size="10">0.0</text>
+                                    </g>
+                                    
+                                    <!-- 标签 -->
+                                    <text x="75" y="90" text-anchor="middle" fill="#1A202C" font-size="12">专家 1</text>
+                                    <text x="145" y="90" text-anchor="middle" fill="#1A202C" font-size="12">专家 2</text>
+                                    <text x="215" y="90" text-anchor="middle" fill="#1A202C" font-size="12">专家 3</text>
+                                    <text x="285" y="90" text-anchor="middle" fill="#1A202C" font-size="12">专家 4</text>
+                                </svg>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <p class="text-lg mb-4">通过这种方式，所有专家都有机会得到训练，避免了专家能力发展的不平衡。</p>
+                    
+                    <div class="flex justify-center mt-8">
+                        <div class="rounded-lg overflow-hidden shadow-lg">
+                            <a href="https://blog.dailydoseofds.com/p/transformer-vs-mixture-of-experts">查看 Daily Dose of Data Science 原文插图 ↗</a>
+                            <p class="text-center text-gray-600 italic py-2">噪声与截断策略示意图</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- MoE 的优势与实际应用 -->
+        <section class="mb-16 reveal-section">
+            <div class="bg-white rounded-xl shadow-lg p-8 mb-8">
+                <h2 class="text-2xl font-semibold text-blue-600 mb-4">MoE 的优势与实际应用</h2>
+                
+                <p class="text-lg mb-6">MoE 模型虽然总参数量更大，但由于每次只激活其中的一小部分参数（选定的专家），实际计算复杂度反而可能低于同等性能的密集型 Transformer 模型。</p>
+                
+                <div class="bg-yellow-50 border-l-4 border-yellow-400 p-4 mb-8">
+                    <div class="flex">
+                        <div class="flex-shrink-0">
+                            <svg class="h-5 w-5 text-yellow-400" viewBox="0 0 20 20" fill="currentColor">
+                                <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"></path>
+                            </svg>
+                        </div>
+                        <div class="ml-3">
+                            <p class="text-lg text-yellow-800">
+                                注意：参数量 ≠ 计算量。MoE 模型的关键优势在于能够使用更多的参数，但每次只激活其中的一小部分，从而实现更高的参数效率。
+                            </p>
+                        </div>
+                    </div>
+                </div>
+                
+                <p class="text-lg mb-4">这一特性带来了几个显著优势：</p>
+                
+                <div class="grid md:grid-cols-3 gap-6 mb-8">
+                    <div class="bg-gradient-to-br from-blue-50 to-indigo-50 p-6 rounded-lg shadow-md">
+                        <div class="text-blue-600 mb-3">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                            </svg>
+                        </div>
+                        <h3 class="text-xl font-semibold text-gray-800 mb-2">更快的推理速度</h3>
+                        <p class="text-gray-600">仅激活部分参数意味着更少的计算量，从而实现更快的推理速度。</p>
+                    </div>
+                    
+                    <div class="bg-gradient-to-br from-green-50 to-teal-50 p-6 rounded-lg shadow-md">
+                        <div class="text-green-600 mb-3">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z" />
+                            </svg>
+                        </div>
+                        <h3 class="text-xl font-semibold text-gray-800 mb-2">更高的参数效率</h3>
+                        <p class="text-gray-600">同等计算资源下可以拥有更大的参数规模，提高模型容量。</p>
+                    </div>
+                    
+                    <div class="bg-gradient-to-br from-purple-50 to-pink-50 p-6 rounded-lg shadow-md">
+                        <div class="text-purple-600 mb-3">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+                            </svg>
+                        </div>
+                        <h3 class="text-xl font-semibold text-gray-800 mb-2">专业化处理能力</h3>
+                        <p class="text-gray-600">不同专家可以发展出处理特定类型任务的专长，提高模型的表达能力。</p>
+                    </div>
+                </div>
+
+                <h3 class="text-xl font-semibold text-blue-700 mb-3">实际应用案例</h3>
+                
+                <div class="mb-8 bg-white border border-gray-200 rounded-lg shadow-md overflow-hidden">
+                    <div class="p-5 border-b border-gray-200 bg-gray-50">
+                        <h4 class="text-lg font-semibold">Mixtral 8x7B</h4>
+                        <p class="text-gray-600">由 Mistral AI 开发的混合专家模型</p>
+                    </div>
+                    <div class="p-5">
+                        <div class="flex items-center mb-3">
+                            <div class="w-12 h-12 mr-4 bg-purple-100 rounded-full flex items-center justify-center">
+                                <span class="text-purple-800 font-bold">M</span>
+                            </div>
+                            <div>
+                                <p class="font-medium">模型结构</p>
+                                <p class="text-gray-600">8个专家，每次激活2个 (Top-2 routing)</p>
+                            </div>
+                        </div>
+                        <p class="mb-3">Mixtral 8x7B 包含 8 个专家网络，每个专家有 7B 参数。虽然总参数量达到 56B (8 x 7B)，但实际计算量仅相当于 13B 参数模型，因为它在任何给定时刻只激活 2 个专家。</p>
+                        <p>这种高效的架构设计使 Mixtral 在保持相对较小计算成本的同时，表现出与更大模型相当的性能。</p>
+                    </div>
+                </div>
+                
+                <div class="flex justify-center mt-10">
+                    <div class="rounded-lg overflow-hidden shadow-lg">
+                        <a href="https://blog.dailydoseofds.com/p/transformer-vs-mixture-of-experts">查看 Daily Dose of Data Science 原文插图 ↗</a>
+                        <p class="text-center text-gray-600 italic py-2">Transformer 与 MoE 核心结构对比</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 参考资料 -->
+        <section class="mb-16 reveal-section">
+            <div class="bg-white rounded-xl shadow-lg p-8 mb-8">
+                <h2 class="text-2xl font-semibold text-blue-600 mb-4">参考资料</h2>
+                
+                <ul class="list-disc pl-6 text-lg space-y-2">
+                    <li>
+                        <a href="https://blog.dailydoseofds.com/p/transformer-vs-mixture-of-experts" class="text-blue-600 hover:text-blue-800 hover:underline" target="_blank">
+                            Transformer vs. Mixture of Experts in LLMs
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </section>
+
+        <!-- 页脚 -->
+        <footer class="text-center py-8 text-gray-600 border-t border-gray-200">
+            <p>© 2023 Transformer 与混合专家模型(MoE)对比</p>
+        </footer>
+    </div>
+
+    <script>
+        // 页面加载后执行
+        document.addEventListener('DOMContentLoaded', function() {
+            // 滚动时显示内容
+            const revealSections = document.querySelectorAll('.reveal-section');
+            
+            function revealContent() {
+                revealSections.forEach(section => {
+                    const sectionTop = section.getBoundingClientRect().top;
+                    const windowHeight = window.innerHeight;
+                    
+                    if (sectionTop < windowHeight * 0.85) {
+                        section.classList.add('active');
+                    }
+                });
+            }
+            
+            // 初始检查
+            revealContent();
+            
+            // 滚动时检查
+            window.addEventListener('scroll', revealContent);
+            
+            // MoE 专家选择动画
+            const experts = document.querySelectorAll('.expert');
+            const routePaths = [
+                document.getElementById('route-to-expert1'),
+                document.getElementById('route-to-expert2'),
+                document.getElementById('route-to-expert3'),
+                document.getElementById('route-to-expert4')
+            ];
+            const outputPaths = [
+                document.getElementById('expert1-to-output'),
+                document.getElementById('expert2-to-output'),
+                document.getElementById('expert3-to-output'),
+                document.getElementById('expert4-to-output')
+            ];
+            
+            function animateExpertSelection() {
+                // 检查必要的DOM元素是否存在
+                if (!experts.length || !routePaths.every(path => path) || !outputPaths.every(path => path)) {
+                    console.warn('MoE animation: Some required DOM elements are missing');
+                    return;
+                }
+                
+                // 重置所有专家样式
+                experts.forEach((expert, index) => {
+                    if (expert && routePaths[index] && outputPaths[index]) {
+                        expert.classList.remove('expert-highlight');
+                        routePaths[index].style.opacity = '0.3';
+                        outputPaths[index].style.opacity = '0.3';
+                    }
+                });
+                
+                // 随机选择1-2个专家
+                const numExperts = Math.floor(Math.random() * 2) + 1;
+                const selectedIndices = [];
+                
+                while (selectedIndices.length < numExperts) {
+                    const randomIndex = Math.floor(Math.random() * experts.length);
+                    if (!selectedIndices.includes(randomIndex)) {
+                        selectedIndices.push(randomIndex);
+                    }
+                }
+                
+                // 高亮被选中的专家
+                selectedIndices.forEach(index => {
+                    if (experts[index] && routePaths[index] && outputPaths[index]) {
+                        experts[index].classList.add('expert-highlight');
+                        routePaths[index].style.opacity = '1';
+                        outputPaths[index].style.opacity = '1';
+                    }
+                });
+            }
+            
+            // 定期执行专家选择动画
+            setInterval(animateExpertSelection, 2000);
+            
+            // 初始调用一次
+            animateExpertSelection();
+            
+            // 多层专家选择动画
+            const layer1Experts = [
+                document.getElementById('l1-expert1'),
+                document.getElementById('l1-expert2'),
+                document.getElementById('l1-expert3'),
+                document.getElementById('l1-expert4')
+            ];
+            
+            const layer2Experts = [
+                document.getElementById('l2-expert1'),
+                document.getElementById('l2-expert2'),
+                document.getElementById('l2-expert3'),
+                document.getElementById('l2-expert4')
+            ];
+            
+            const layer3Experts = [
+                document.getElementById('l3-expert1'),
+                document.getElementById('l3-expert2'),
+                document.getElementById('l3-expert3'),
+                document.getElementById('l3-expert4')
+            ];
+            
+            const layer1RoutesA = [
+                document.getElementById('l1-route-a1'),
+                document.getElementById('l1-route-a2'),
+                document.getElementById('l1-route-a3'),
+                document.getElementById('l1-route-a4')
+            ];
+            
+            const layer1RoutesB = [
+                document.getElementById('l1-route-b1'),
+                document.getElementById('l1-route-b2'),
+                document.getElementById('l1-route-b3'),
+                document.getElementById('l1-route-b4')
+            ];
+            
+            const layer2Routes = [
+                document.getElementById('l1-to-l2-a1'),
+                document.getElementById('l1-to-l2-a2'),
+                document.getElementById('l1-to-l2-a3'),
+                document.getElementById('l1-to-l2-a4')
+            ];
+            
+            const layer3Routes = [
+                document.getElementById('l2-to-l3-a1'),
+                document.getElementById('l2-to-l3-a2'),
+                document.getElementById('l2-to-l3-a3'),
+                document.getElementById('l2-to-l3-a4')
+            ];
+            
+            const layer2RoutesB = [
+                document.getElementById('l1-to-l2-b1'),
+                document.getElementById('l1-to-l2-b2'),
+                document.getElementById('l1-to-l2-b3'),
+                document.getElementById('l1-to-l2-b4')
+            ];
+            
+            const layer3RoutesB = [
+                document.getElementById('l2-to-l3-b1'),
+                document.getElementById('l2-to-l3-b2'),
+                document.getElementById('l2-to-l3-b3'),
+                document.getElementById('l2-to-l3-b4')
+            ];
+            
+            const outputRoutes = [
+                document.getElementById('l3-to-output-a'),
+                document.getElementById('l3-to-output-b')
+            ];
+            
+            function resetAllPaths() {
+                // 重置所有专家和路径
+                const allExperts = [...(layer1Experts || []), ...(layer2Experts || []), ...(layer3Experts || [])];
+                allExperts.forEach(expert => {
+                    if (expert) {
+                        expert.classList.remove('expert-highlight');
+                        // 重置专家元素的stroke属性
+                        expert.setAttribute('stroke', '#3182CE');
+                        expert.setAttribute('stroke-width', '2');
+                    }
+                });
+                
+                const allPaths = [
+                    ...(layer1RoutesA || []), 
+                    ...(layer1RoutesB || []), 
+                    ...(layer2Routes || []), 
+                    ...(layer3Routes || []),
+                    ...(layer2RoutesB || []),
+                    ...(layer3RoutesB || []),
+                    ...(outputRoutes || [])
+                ];
+                
+                allPaths.forEach(path => {
+                    if (path && path.style) path.style.opacity = '0.3';
+                });
+            }
+            
+            function animateMultiLayerRouting() {
+                // 检查所有需要的元素是否存在
+                if (!layer1Experts || !layer2Experts || !layer3Experts || 
+                    !layer1RoutesA || !layer1RoutesB || !layer2Routes || 
+                    !layer3Routes || !outputRoutes ||
+                    !layer2RoutesB || !layer3RoutesB ||
+                    !layer1Experts.every(el => el) || !layer2Experts.every(el => el) || !layer3Experts.every(el => el) ||
+                    !layer1RoutesA.every(el => el) || !layer1RoutesB.every(el => el) || 
+                    !layer2Routes.every(el => el) || !layer3Routes.every(el => el) || 
+                    !layer2RoutesB.every(el => el) || !layer3RoutesB.every(el => el) ||
+                    !outputRoutes.every(el => el)) {
+                    console.warn('Required DOM elements for multi-layer routing animation are missing');
+                    return;
+                }
+                
+                resetAllPaths();
+                
+                // Token A 的路径 - 随机选择每层的一个专家
+                const l1ExpertIndexA = Math.floor(Math.random() * layer1Experts.length);
+                const l2ExpertIndexA = Math.floor(Math.random() * layer2Experts.length);
+                const l3ExpertIndexA = Math.floor(Math.random() * layer3Experts.length);
+                
+                // Token B 的路径 - 随机选择每层的一个专家，不同于A
+                let l1ExpertIndexB = Math.floor(Math.random() * layer1Experts.length);
+                while (l1ExpertIndexB === l1ExpertIndexA) {
+                    l1ExpertIndexB = Math.floor(Math.random() * layer1Experts.length);
+                }
+                
+                // 为Token B也选择层2和层3的专家路径
+                let l2ExpertIndexB = Math.floor(Math.random() * layer2Experts.length);
+                while (l2ExpertIndexB === l2ExpertIndexA) {
+                    l2ExpertIndexB = Math.floor(Math.random() * layer2Experts.length);
+                }
+                
+                let l3ExpertIndexB = Math.floor(Math.random() * layer3Experts.length);
+                while (l3ExpertIndexB === l3ExpertIndexA) {
+                    l3ExpertIndexB = Math.floor(Math.random() * layer3Experts.length);
+                }
+                
+                // 高亮选中的专家 - Token A路径
+                layer1Experts[l1ExpertIndexA].classList.add('expert-highlight');
+                layer2Experts[l2ExpertIndexA].classList.add('expert-highlight');
+                layer3Experts[l3ExpertIndexA].classList.add('expert-highlight');
+                
+                // 一些时候，token B 也会有自己的完整路径
+                const showTokenBPath = Math.random() > 0.4;
+                if (showTokenBPath) {
+                    layer1Experts[l1ExpertIndexB].classList.add('expert-highlight');
+                    layer2Experts[l2ExpertIndexB].classList.add('expert-highlight');
+                    layer3Experts[l3ExpertIndexB].classList.add('expert-highlight');
+                }
+                
+                // 高亮连接线 - Token A路径
+                layer1RoutesA[l1ExpertIndexA].style.opacity = '0.8';
+                
+                // 连接层1到层2
+                let layer2ConnectionIndex = findBestConnectionIndex(l1ExpertIndexA, l2ExpertIndexA, layer2Routes.length);
+                layer2Routes[layer2ConnectionIndex].style.opacity = '0.8';
+                
+                // 连接层2到层3
+                let layer3ConnectionIndex = findBestConnectionIndex(l2ExpertIndexA, l3ExpertIndexA, layer3Routes.length);
+                layer3Routes[layer3ConnectionIndex].style.opacity = '0.8';
+                
+                // 连接层3到输出A
+                outputRoutes[0].style.opacity = '0.8';
+                
+                // 如果需要显示Token B的路径
+                if (showTokenBPath) {
+                    // 连接输入到层1专家
+                    layer1RoutesB[l1ExpertIndexB].style.opacity = '0.8';
+                    
+                    // 连接层1到层2专家
+                    let layer2BConnectionIndex = findBestConnectionIndex(l1ExpertIndexB, l2ExpertIndexB, layer2RoutesB.length);
+                    layer2RoutesB[layer2BConnectionIndex].style.opacity = '0.8';
+                    
+                    // 连接层2到层3专家
+                    let layer3BConnectionIndex = findBestConnectionIndex(l2ExpertIndexB, l3ExpertIndexB, layer3RoutesB.length);
+                    layer3RoutesB[layer3BConnectionIndex].style.opacity = '0.8';
+                    
+                    // 连接到输出B
+                    outputRoutes[1].style.opacity = '0.8';
+                }
+            }
+            
+            // 辅助函数：找到最合适的连接线索引
+            function findBestConnectionIndex(sourceIndex, targetIndex, maxConnections) {
+                // 这是一个简单的算法，尝试找到一个合适的连接线索引
+                // 对于实际情况，可能需要更复杂的逻辑
+                return Math.min(sourceIndex, maxConnections - 1);
+            }
+            
+            // 定期执行多层专家选择动画
+            setInterval(animateMultiLayerRouting, 3000);
+            
+            // 初始调用一次
+            animateMultiLayerRouting();
+            
+            // 路由器分数模拟
+            const inputTokens = ["大模型", "人工智能", "机器学习", "神经网络", "自然语言", "计算机视觉", "强化学习"];
+            const scoreElements = [
+                document.getElementById('score-expert1'),
+                document.getElementById('score-expert2'),
+                document.getElementById('score-expert3'),
+                document.getElementById('score-expert4')
+            ];
+            const valueElements = [
+                document.getElementById('score-value1'),
+                document.getElementById('score-value2'),
+                document.getElementById('score-value3'),
+                document.getElementById('score-value4')
+            ];
+            const inputTokenEl = document.getElementById('input-token');
+            const selectedExpertsEl = document.getElementById('selected-experts');
+            const simulateBtn = document.getElementById('simulate-router');
+            
+            function getRandomToken() {
+                return inputTokens[Math.floor(Math.random() * inputTokens.length)];
+            }
+            
+            function generateRandomScores() {
+                // 检查必要的DOM元素是否存在
+                if (!scoreElements || !valueElements || scoreElements.some(el => !el) || valueElements.some(el => !el)) {
+                    console.warn('Some required DOM elements for score display are missing');
+                    return [0.25, 0.25, 0.25, 0.25];
+                }
+                
+                // 生成随机分数
+                let scores = Array.from({length: 4}, () => Math.random());
+                // 归一化分数，确保总和为1
+                const sum = scores.reduce((a, b) => a + b, 0);
+                scores = scores.map(score => score / sum);
+                
+                // 更新视觉显示
+                scores.forEach((score, i) => {
+                    const percentage = Math.round(score * 100);
+                    if (scoreElements[i] && scoreElements[i].style) {
+                        scoreElements[i].style.width = `${percentage}%`;
+                    }
+                    if (valueElements[i]) {
+                        valueElements[i].textContent = score.toFixed(2);
+                    }
+                });
+                
+                return scores;
+            }
+            
+            function updateSelectedExperts(scores) {
+                // 检查selectedExpertsEl是否存在
+                if (!selectedExpertsEl) {
+                    console.warn('Selected experts container element is missing');
+                    return;
+                }
+                
+                // 复制分数并添加索引
+                const indexedScores = scores.map((score, index) => ({score, index}));
+                // 按分数降序排序
+                indexedScores.sort((a, b) => b.score - a.score);
+                // 获取前2名
+                const topK = indexedScores.slice(0, 2);
+                
+                // 更新显示
+                selectedExpertsEl.innerHTML = '';
+                topK.forEach(({score, index}) => {
+                    const expertDiv = document.createElement('div');
+                    expertDiv.className = 'p-3 bg-blue-100 rounded border border-blue-300 flex justify-between items-center';
+                    expertDiv.innerHTML = `
+                        <span>专家 ${index + 1}</span>
+                        <span class="font-semibold">${Math.round(score * 100)}%</span>
+                    `;
+                    selectedExpertsEl.appendChild(expertDiv);
+                });
+            }
+            
+            function simulateRouting() {
+                // 检查必要的DOM元素是否存在
+                if (!inputTokenEl) {
+                    console.warn('Input token element is missing');
+                    return;
+                }
+                
+                // 更新输入token
+                const newToken = getRandomToken();
+                inputTokenEl.innerHTML = `<p class="text-center font-mono">"${newToken}"</p>`;
+                
+                // 生成新的专家分数
+                const scores = generateRandomScores();
+                
+                // 更新选择的专家
+                updateSelectedExperts(scores);
+            }
+            
+            // 绑定按钮事件（如果按钮存在）
+            if (simulateBtn) {
+                simulateBtn.addEventListener('click', simulateRouting);
+            }
+            
+            // 初始调用一次
+            simulateRouting();
+            
+            // 设置自动模拟
+            setInterval(simulateRouting, 5000);
+            
+            // 噪声与截断动画
+            function animateNoiseBars() {
+                const noiseBars = document.querySelectorAll('#noise-bars rect');
+                const noiseTexts = document.querySelectorAll('#noise-bars text');
+                
+                if (noiseBars.length === 0 || noiseTexts.length === 0) {
+                    console.warn('Noise bars or texts elements are missing');
+                    return;
+                }
+                
+                noiseBars.forEach((bar, i) => {
+                    if (!bar) return;
+                    
+                    // 随机噪声高度
+                    const noiseHeight = Math.random() * 15 + 5;
+                    const prevY = parseInt(bar.getAttribute('y') || '0');
+                    const originalBars = document.querySelectorAll('.original-scores rect');
+                    
+                    if (originalBars.length > i && originalBars[i]) {
+                        const originalHeight = parseInt(originalBars[i].getAttribute('height') || '0');
+                        const newY = Math.max(10, 60 - noiseHeight - originalHeight);
+                        
+                        bar.setAttribute('height', noiseHeight);
+                        bar.setAttribute('y', newY);
+                        
+                        // 更新文本位置和内容
+                        const noiseValue = (noiseHeight / 100).toFixed(2);
+                        if (noiseTexts[i]) {
+                            noiseTexts[i].setAttribute('y', newY + 8);
+                            noiseTexts[i].textContent = `+${noiseValue}`;
+                        }
+                    }
+                });
+                
+                // 更新截断后的分数
+                updateTruncatedBars();
+            }
+            
+            function updateTruncatedBars() {
+                const originalBars = document.querySelectorAll('.original-scores rect');
+                const noiseBars = document.querySelectorAll('#noise-bars rect');
+                const truncatedBars = document.querySelectorAll('#truncated-bars rect');
+                const truncatedTexts = document.querySelectorAll('#truncated-bars text');
+                
+                if (originalBars.length === 0 || truncatedBars.length === 0 || 
+                    noiseBars.length === 0 || truncatedTexts.length === 0) {
+                    console.warn('Some required elements for truncated bars are missing');
+                    return;
+                }
+                
+                // 计算加噪声后的分数
+                const scores = [];
+                for (let i = 0; i < 4; i++) {
+                    if (originalBars[i] && noiseBars[i]) {
+                        const originalHeight = parseInt(originalBars[i].getAttribute('height') || '0');
+                        const noiseHeight = parseInt(noiseBars[i].getAttribute('height') || '0');
+                        scores.push({ 
+                            index: i, 
+                            score: (originalHeight + noiseHeight) / 100
+                        });
+                    }
+                }
+                
+                if (scores.length === 0) {
+                    console.warn('No valid scores could be calculated');
+                    return;
+                }
+                
+                // 排序并选出前2高的分数
+                scores.sort((a, b) => b.score - a.score);
+                const topIndices = scores.length >= 2 ? [scores[0].index, scores[1].index] : [scores[0].index];
+                
+                // 更新截断后的显示
+                for (let i = 0; i < 4; i++) {
+                    if (i < truncatedBars.length && i < truncatedTexts.length && 
+                        truncatedBars[i] && truncatedTexts[i]) {
+                        if (topIndices.includes(i)) {
+                            // 在Top-K中的专家
+                            const normalizedScore = topIndices[0] === i ? 0.7 : 0.3; // 重新归一化为0.7和0.3
+                            truncatedBars[i].setAttribute('fill', '#C6F6D5');
+                            truncatedBars[i].setAttribute('stroke', '#38A169');
+                            truncatedBars[i].setAttribute('stroke-width', '2');
+                            truncatedBars[i].setAttribute('height', normalizedScore * 60);
+                            truncatedBars[i].setAttribute('y', 70 - normalizedScore * 60);
+                            truncatedTexts[i].textContent = normalizedScore.toFixed(1);
+                            truncatedTexts[i].setAttribute('y', 75 - normalizedScore * 30);
+                        } else {
+                            // 被截断的专家
+                            truncatedBars[i].setAttribute('fill', '#CBD5E0');
+                            truncatedBars[i].setAttribute('stroke', '#A0AEC0');
+                            truncatedBars[i].setAttribute('stroke-width', '1');
+                            truncatedBars[i].setAttribute('height', 10);
+                            truncatedBars[i].setAttribute('y', 60);
+                            truncatedTexts[i].textContent = '0.0';
+                            truncatedTexts[i].setAttribute('y', 68);
+                        }
+                    }
+                }
+            }
+            
+            // 定期更新噪声动画
+            let noiseInterval = setInterval(() => {
+                animateNoiseBars();
+            }, 3000);
+            
+            // 初始化噪声动画
+            setTimeout(animateNoiseBars, 500);
+            
+            // 专家容量限制演示
+            const expertCounts = [
+                document.getElementById('expert1-count'),
+                document.getElementById('expert2-count'),
+                document.getElementById('expert3-count'),
+                document.getElementById('expert4-count')
+            ];
+            
+            const expertLoads = [
+                document.getElementById('expert1-load'),
+                document.getElementById('expert2-load'),
+                document.getElementById('expert3-load'),
+                document.getElementById('expert4-load')
+            ];
+            
+            const tokenAllocationLog = document.getElementById('token-allocation-log');
+            const allocateTokenBtn = document.getElementById('allocate-token');
+            
+            // 初始化专家负载
+            const expertCapacity = 5; // 每个专家的容量
+            let expertTokens = [3, 5, 2, 4]; // 当前每个专家分配的token数
+            
+            function updateExpertLoads() {
+                // 检查必要的DOM元素是否存在
+                if (!expertCounts || !expertLoads || 
+                    expertCounts.some(el => !el) || expertLoads.some(el => !el)) {
+                    console.warn('Some required DOM elements for expert load display are missing');
+                    return;
+                }
+                
+                expertTokens.forEach((count, i) => {
+                    const percentage = (count / expertCapacity) * 100;
+                    if (expertCounts[i]) {
+                        expertCounts[i].textContent = `${count}/${expertCapacity}`;
+                    }
+                    if (expertLoads[i] && expertLoads[i].style) {
+                        expertLoads[i].style.width = `${percentage}%`;
+                    }
+                });
+            }
+            
+            function addLogEntry(message) {
+                if (!tokenAllocationLog) {
+                    console.warn('Token allocation log element is missing');
+                    return;
+                }
+                
+                const entry = document.createElement('div');
+                entry.className = 'mb-1';
+                entry.textContent = message;
+                tokenAllocationLog.appendChild(entry);
+                tokenAllocationLog.scrollTop = tokenAllocationLog.scrollHeight;
+            }
+            
+            function clearLog() {
+                if (!tokenAllocationLog) return;
+                tokenAllocationLog.innerHTML = '';
+            }
+            
+            function allocateNewToken() {
+                // 生成专家偏好分数
+                const scores = Array.from({length: 4}, () => Math.random());
+                // 转换成专家索引和分数的对象数组，方便排序
+                const indexedScores = scores.map((score, index) => ({score, index}));
+                // 按分数从高到低排序
+                indexedScores.sort((a, b) => b.score - a.score);
+                
+                clearLog();
+                addLogEntry(`新Token: 偏好顺序 [${indexedScores.map(s => `专家${s.index+1}:${s.score.toFixed(2)}`).join(', ')}]`);
+                
+                // 尝试分配给首选专家
+                let assigned = false;
+                for (const {score, index} of indexedScores) {
+                    if (expertTokens[index] < expertCapacity) {
+                        expertTokens[index]++;
+                        assigned = true;
+                        addLogEntry(`分配给专家${index+1} (得分:${score.toFixed(2)}, 容量:${expertTokens[index]}/${expertCapacity})`);
+                        break;
+                    } else {
+                        addLogEntry(`专家${index+1}已达到容量上限(${expertCapacity})，尝试下一个...`);
+                    }
+                }
+                
+                if (!assigned) {
+                    addLogEntry('所有专家均已达到容量上限，无法分配！');
+                }
+                
+                updateExpertLoads();
+            }
+            
+            // 如果按钮存在，绑定事件
+            if (allocateTokenBtn) {
+                allocateTokenBtn.addEventListener('click', allocateNewToken);
+            }
+            
+            // 初始化显示
+            updateExpertLoads();
+            
+            // 专家偏好问题动画
+            const expertUsages = [
+                document.getElementById('expert1-usage'),
+                document.getElementById('expert2-usage'),
+                document.getElementById('expert3-usage'),
+                document.getElementById('expert4-usage')
+            ];
+            
+            const expertPercents = [
+                document.getElementById('expert1-percent'),
+                document.getElementById('expert2-percent'),
+                document.getElementById('expert3-percent'),
+                document.getElementById('expert4-percent')
+            ];
+            
+            const trainIterationEl = document.getElementById('train-iteration');
+            const resetTrainingBtn = document.getElementById('reset-training');
+            const pauseTrainingBtn = document.getElementById('pause-training');
+            const continueTrainingBtn = document.getElementById('continue-training');
+            
+            let trainIteration = 1;
+            let usages = [25, 25, 25, 25]; // 初始均匀分布
+            let trainingInterval;
+            let isPaused = false;
+            
+            function updateUsageDisplay() {
+                // 检查必要的DOM元素是否存在
+                if (!expertUsages || !expertPercents || 
+                    expertUsages.some(el => !el) || expertPercents.some(el => !el)) {
+                    console.warn('Some required DOM elements for expert usage display are missing');
+                    return;
+                }
+                
+                expertUsages.forEach((el, i) => {
+                    if (el && el.style) {
+                        el.style.width = `${usages[i]}%`;
+                    }
+                });
+                
+                expertPercents.forEach((el, i) => {
+                    if (el) {
+                        el.textContent = `${usages[i]}%`;
+                    }
+                });
+            }
+            
+            function simulateTrainingIteration() {
+                if (!trainIterationEl) {
+                    console.warn('Train iteration element is missing');
+                    return;
+                }
+                
+                trainIteration++;
+                trainIterationEl.textContent = trainIteration;
+                
+                // 模拟马太效应：让大值更大，小值更小
+                const maxIndex = usages.indexOf(Math.max(...usages));
+                
+                // 若没有明显偏好，随机选择一个
+                if (trainIteration <= 3 && Math.max(...usages) - Math.min(...usages) < 10) {
+                    const randomIndex = Math.floor(Math.random() * 4);
+                    usages[randomIndex] += 5;
+                    
+                    // 保持总和为100%
+                    const othersDecrease = 5 / 3;
+                    for (let i = 0; i < 4; i++) {
+                        if (i !== randomIndex) {
+                            usages[i] -= othersDecrease;
+                        }
+                    }
+                } else {
+                    // 已有偏好，强化偏好
+                    const increase = Math.min(5, 100 - usages[maxIndex]); // 避免超过100%
+                    usages[maxIndex] += increase;
+                    
+                    // 从其他专家中减去相应的百分比
+                    const othersDecrease = increase / 3;
+                    for (let i = 0; i < 4; i++) {
+                        if (i !== maxIndex) {
+                            usages[i] = Math.max(1, usages[i] - othersDecrease); // 确保不低于1%
+                        }
+                    }
+                    
+                    // 归一化确保总和为100%
+                    const sum = usages.reduce((a, b) => a + b, 0);
+                    usages = usages.map(u => Math.round(u / sum * 100));
+                }
+                
+                updateUsageDisplay();
+            }
+            
+            function resetTraining() {
+                if (!trainIterationEl) return;
+                
+                trainIteration = 1;
+                usages = [25, 25, 25, 25];
+                trainIterationEl.textContent = trainIteration;
+                updateUsageDisplay();
+            }
+            
+            function startTrainingSimulation() {
+                if (!trainingInterval) {
+                    trainingInterval = setInterval(() => {
+                        if (!isPaused) {
+                            simulateTrainingIteration();
+                        }
+                    }, 1500);
+                }
+            }
+            
+            function pauseTraining() {
+                isPaused = true;
+            }
+            
+            function continueTraining() {
+                isPaused = false;
+            }
+            
+            // 如果按钮存在，绑定事件
+            if (resetTrainingBtn) {
+                resetTrainingBtn.addEventListener('click', resetTraining);
+            }
+            if (pauseTrainingBtn) {
+                pauseTrainingBtn.addEventListener('click', pauseTraining);
+            }
+            if (continueTrainingBtn) {
+                continueTrainingBtn.addEventListener('click', continueTraining);
+            }
+            
+            // 启动训练模拟
+            startTrainingSimulation();
+        });
+    </script>
+</body>
+</html> 

@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DDP vs FSDP Flow Animator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    window.MathJax = {
+      tex: { inlineMath: [["\\(", "\\)"], ["$", "$"]] },
+      svg: { fontCache: "global" }
+    };
+  </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+  <style>
+    html, body { width:100%; height:100%; margin:0; overflow:hidden; background:#020617; }
+    #scene-root canvas { display:block; width:100%!important; height:100%!important; }
+    .panel { background:rgba(15,23,42,0.75); border:1px solid rgba(71,85,105,0.55); backdrop-filter:blur(6px); }
+    .btn { border:1px solid rgba(71,85,105,0.7); background:rgba(15,23,42,0.9); transition:all 120ms ease; }
+    .btn:hover { border-color:rgba(125,211,252,0.9); transform:translateY(-1px); }
+    .btn:disabled { opacity:0.45; transform:none; cursor:not-allowed; }
+  </style>
+</head>
+<body class="h-full w-full bg-slate-950 text-slate-100">
+  <div class="h-full w-full px-4 py-3 flex flex-col gap-2">
+    <header class="panel rounded-xl px-4 py-2 flex items-center justify-between gap-4 shrink-0">
+      <h1 class="text-base md:text-lg font-semibold tracking-tight">DDP vs FSDP Training Flow</h1>
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btn-start" class="btn rounded-lg px-3 py-1.5 text-sm font-medium">Start</button>
+        <button id="btn-step" class="btn rounded-lg px-3 py-1.5 text-sm font-medium">Step</button>
+        <button id="btn-reset" class="btn rounded-lg px-3 py-1.5 text-sm font-medium">Reset</button>
+      </div>
+    </header>
+
+    <main class="min-h-0 flex-1 grid grid-cols-12 gap-2">
+      <section class="col-span-12 lg:col-span-9 panel rounded-xl relative overflow-hidden">
+        <div id="scene-root" class="h-full w-full"></div>
+        <div id="labels-overlay" class="absolute inset-0 pointer-events-none overflow-hidden select-none" style="font-family:system-ui,sans-serif"></div>
+        <div class="absolute top-3 left-[25%] -translate-x-1/2 text-sm font-bold tracking-wider text-sky-300 pointer-events-none select-none">DDP</div>
+        <div class="absolute top-3 right-[25%] translate-x-1/2 text-sm font-bold tracking-wider text-amber-300 pointer-events-none select-none">FSDP</div>
+      </section>
+
+      <aside class="col-span-12 lg:col-span-3 panel rounded-xl p-2.5 flex flex-col gap-2 overflow-hidden text-xs">
+        <div class="rounded-lg border border-slate-700/70 px-2.5 py-1.5">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400 mb-0.5">Phase</div>
+          <div id="phase-label" class="text-sm font-semibold text-emerald-300">Forward</div>
+          <div id="step-label" class="text-slate-200 mt-0.5 font-medium">Forward: local compute</div>
+          <div id="step-detail" class="text-slate-400 mt-0.5 leading-snug">Tokens processed on each GPU.</div>
+        </div>
+        <div class="rounded-lg border border-slate-700/70 px-2.5 py-1.5">
+          <div class="flex items-center justify-between text-slate-400">
+            <span>Step</span>
+            <span id="step-counter" class="font-semibold text-slate-200">1 / 5</span>
+          </div>
+          <div class="w-full bg-slate-800 rounded-full h-1.5 mt-1.5 overflow-hidden">
+            <div id="progress-bar" class="h-full bg-sky-400 transition-all duration-75" style="width:0%"></div>
+          </div>
+        </div>
+        <div class="rounded-lg border border-slate-700/70 px-2.5 py-1.5 leading-snug space-y-1">
+          <div class="text-slate-200 font-medium">Memory</div>
+          <div class="text-slate-300">\(M_{DDP} \approx P + G + O + A\)</div>
+          <div class="text-slate-300">\(M_{FSDP} \approx \tfrac{P+G+O}{N} + A + C\)</div>
+        </div>
+        <div class="rounded-lg border border-slate-700/70 px-2.5 py-1.5 leading-snug space-y-1">
+          <div class="text-slate-200 font-medium">Sync</div>
+          <div class="text-slate-300">\(\nabla W_i \xrightarrow{\text{all-reduce}} \nabla W\)</div>
+          <div class="text-slate-300">\(\nabla W \xrightarrow{\text{reduce-scatter}} \nabla W_{shard}\)</div>
+        </div>
+        <div class="rounded-lg border border-slate-700/70 px-2.5 py-1.5 space-y-1">
+          <div class="text-slate-200 font-medium">Legend</div>
+          <div class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span><span class="text-slate-400">Token / data</span></div>
+          <div class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-red-400 shrink-0"></span><span class="text-slate-400">Gradient</span></div>
+          <div class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-cyan-400 shrink-0"></span><span class="text-slate-400">DDP all-reduce</span></div>
+          <div class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span><span class="text-slate-400">FSDP gather / scatter</span></div>
+          <div class="flex items-center gap-1.5"><span class="w-3 h-1.5 rounded-sm bg-sky-400 shrink-0"></span><span class="text-slate-400">Full model state</span></div>
+          <div class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-sm bg-amber-500 shrink-0"></span><span class="text-slate-400">Model shard</span></div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <script type="module">
+    import * as THREE from "https://unpkg.com/three@0.166.1/build/three.module.js";
+
+    const $ = id => document.getElementById(id);
+    const sceneRoot = $("scene-root");
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x020617);
+
+    const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
+    camera.position.set(0, 0, 20);
+    camera.lookAt(0, 0, 0);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    sceneRoot.appendChild(renderer.domElement);
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+    const dl = new THREE.DirectionalLight(0xffffff, 0.7);
+    dl.position.set(4, 6, 10);
+    scene.add(dl);
+
+    const WORLD = { hw: 8.8, hh: 4.2 };
+
+    const L = {
+      ddpCx: -4.5, fsdpCx: 4.5,
+      gpuW: 1.5, gpuH: 0.52,
+      gpuYs: [2.2, 0.75, -0.75, -2.2],
+      memFullW: 1.5, memShardW: 0.4, memH: 0.22, memDy: -0.46,
+      hubDx: 2.8, ringDx: 1.7,
+    };
+
+    const COL = {
+      ddpGpu: 0x0c4a6e, fsdpGpu: 0x92400e,
+      ddpMem: 0x38bdf8, fsdpMem: 0xf59e0b,
+      token: 0x34d399, grad: 0xf87171,
+      ddpComm: 0x22d3ee, fsdpComm: 0xfbbf24,
+    };
+
+    const STEPS = [
+      { phase: "Forward",   title: "Forward: local compute",   detail: "Tokens processed on each GPU." },
+      { phase: "Forward",   title: "Forward: communication",   detail: "FSDP all-gathers full params temporarily." },
+      { phase: "Backward",  title: "Backward: gradients",      detail: "Each GPU computes local gradients." },
+      { phase: "Backward",  title: "Backward: sync",           detail: "DDP all-reduces; FSDP reduce-scatters." },
+      { phase: "Optimizer", title: "Optimizer: update",         detail: "DDP updates full state; FSDP updates shards." },
+    ];
+
+    const grid = new THREE.GridHelper(22, 22, 0x1e293b, 0x0f172a);
+    grid.rotation.x = Math.PI / 2;
+    grid.position.z = -1.5;
+    scene.add(grid);
+
+    scene.add(new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, -WORLD.hh, -0.5), new THREE.Vector3(0, WORLD.hh, -0.5)]),
+      new THREE.LineBasicMaterial({ color: 0x475569, transparent: true, opacity: 0.5 })
+    ));
+
+    function makeLabel(text, hex, sz = 36) {
+      const c = document.createElement("canvas");
+      c.width = 512; c.height = 128;
+      const ctx = c.getContext("2d");
+      ctx.font = `600 ${sz}px system-ui, sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.shadowColor = "rgba(0,0,0,0.85)";
+      ctx.shadowBlur = 8;
+      ctx.shadowOffsetX = 1;
+      ctx.shadowOffsetY = 1;
+      ctx.fillStyle = hex;
+      ctx.fillText(text, 256, 64);
+      ctx.shadowBlur = 0;
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthTest: false }));
+      s.scale.set(2.4, 0.6, 1);
+      return s;
+    }
+
+    function makeDot(color, r = 0.15) {
+      const m = new THREE.Mesh(
+        new THREE.SphereGeometry(r, 12, 12),
+        new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.6 })
+      );
+      m.visible = false;
+      return m;
+    }
+
+    function makePath(a, b, color) {
+      const line = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints([a, b]),
+        new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.08 })
+      );
+      scene.add(line);
+      const dot = makeDot(color);
+      scene.add(dot);
+      return { a, b, line, dot };
+    }
+
+    function lp(p, t, o) { return o.copy(p.a).lerp(p.b, t); }
+
+    function createSystem(kind, cx) {
+      const isDDP = kind === "ddp";
+      const grp = new THREE.Group();
+      scene.add(grp);
+
+      grp.add((() => {
+        const bg = new THREE.Mesh(
+          new THREE.PlaneGeometry(8, 7.2),
+          new THREE.MeshBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.22, side: THREE.DoubleSide })
+        );
+        bg.position.set(cx, 0, -1.2);
+        return bg;
+      })());
+
+      const gpus = [];
+      L.gpuYs.forEach((y, i) => {
+        const gpu = new THREE.Mesh(
+          new THREE.BoxGeometry(L.gpuW, L.gpuH, 0.14),
+          new THREE.MeshStandardMaterial({ color: isDDP ? COL.ddpGpu : COL.fsdpGpu, metalness: 0.25, roughness: 0.55, emissive: 0x000000 })
+        );
+        gpu.position.set(cx, y, 0);
+        grp.add(gpu);
+
+        const memW = isDDP ? L.memFullW : L.memShardW;
+        const mem = new THREE.Mesh(
+          new THREE.BoxGeometry(memW, L.memH, 0.1),
+          new THREE.MeshStandardMaterial({ color: isDDP ? COL.ddpMem : COL.fsdpMem, transparent: true, opacity: 0.9, emissive: 0x000000 })
+        );
+        mem.position.set(cx, y + L.memDy, 0);
+        grp.add(mem);
+
+        const token = makeDot(COL.token, 0.19);
+        const tokenStart = new THREE.Vector3(cx - 2.5, y, 0.08);
+        token.position.copy(tokenStart);
+        grp.add(token);
+
+        const grad = makeDot(COL.grad, 0.19);
+        const gradEnd = new THREE.Vector3(cx + 2.4, y, 0.08);
+        grad.position.copy(gradEnd);
+        grp.add(grad);
+
+        let tempFull = null;
+        if (!isDDP) {
+          tempFull = new THREE.Mesh(
+            new THREE.BoxGeometry(L.memFullW, L.memH, 0.08),
+            new THREE.MeshStandardMaterial({ color: COL.fsdpMem, transparent: true, opacity: 0, emissive: COL.fsdpMem, emissiveIntensity: 0.25 })
+          );
+          tempFull.position.set(cx, y + L.memDy, 0.04);
+          tempFull.visible = false;
+          grp.add(tempFull);
+        }
+
+        gpus.push({ gpu, mem, token, grad, tempFull, tokenStart, gradEnd: gradEnd.clone(), memW });
+      });
+
+      const ringPaths = [];
+      if (isDDP) {
+        const rx = cx + L.ringDx;
+        for (let i = 0; i < 4; i++) {
+          const j = (i + 1) % 4;
+          const xo = j === 0 ? rx + 0.4 : rx;
+          ringPaths.push(makePath(
+            new THREE.Vector3(xo, L.gpuYs[i], 0.05),
+            new THREE.Vector3(xo, L.gpuYs[j], 0.05),
+            COL.ddpComm
+          ));
+        }
+      }
+
+      let hub = null;
+      const toHub = [], fromHub = [];
+      if (!isDDP) {
+        hub = new THREE.Mesh(
+          new THREE.SphereGeometry(0.34, 20, 20),
+          new THREE.MeshStandardMaterial({ color: COL.fsdpComm, transparent: true, opacity: 0.35, emissive: COL.fsdpComm, emissiveIntensity: 0.55 })
+        );
+        hub.position.set(cx + L.hubDx, 0, 0.05);
+        grp.add(hub);
+
+        gpus.forEach(g => {
+          toHub.push(makePath(
+            new THREE.Vector3(g.mem.position.x + L.memShardW * 0.5 + 0.12, g.mem.position.y, 0.05),
+            hub.position.clone(), COL.fsdpComm
+          ));
+          fromHub.push(makePath(
+            hub.position.clone(),
+            new THREE.Vector3(g.gpu.position.x + L.gpuW * 0.5 + 0.12, g.gpu.position.y, 0.05),
+            COL.fsdpComm
+          ));
+        });
+      }
+
+      return { kind, cx, grp, gpus, ringPaths, hub, toHub, fromHub };
+    }
+
+    const sys = { ddp: createSystem("ddp", L.ddpCx), fsdp: createSystem("fsdp", L.fsdpCx) };
+
+    const labelsEl = $("labels-overlay");
+    const htmlLabels = [];
+
+    function addLabel(text, wx, wy, classes, anchor = "center") {
+      const el = document.createElement("div");
+      el.className = `absolute ${classes} font-semibold whitespace-nowrap`;
+      const tx = anchor === "center" ? "-50%" : anchor === "right" ? "-100%" : "0%";
+      el.style.transform = `translate(${tx}, -50%)`;
+      el.textContent = text;
+      labelsEl.appendChild(el);
+      htmlLabels.push({ el, wx, wy });
+      return el;
+    }
+
+    function syncLabels() {
+      const r = sceneRoot.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      const v = new THREE.Vector3();
+      htmlLabels.forEach(lb => {
+        v.set(lb.wx, lb.wy, 0).project(camera);
+        lb.el.style.left = `${(v.x * 0.5 + 0.5) * r.width}px`;
+        lb.el.style.top = `${(-v.y * 0.5 + 0.5) * r.height}px`;
+      });
+    }
+
+    Object.values(sys).forEach(s => {
+      const isDDP = s.kind === "ddp";
+      s.gpus.forEach((g, i) => {
+        addLabel(`GPU ${i}`, s.cx - L.gpuW * 0.5 - 0.08, L.gpuYs[i],
+          "text-xs text-slate-300", "right");
+        const mw = isDDP ? L.memFullW : L.memShardW;
+        addLabel(isDDP ? "P+G+O" : "1/N", s.cx + mw * 0.5 + 0.08, L.gpuYs[i] + L.memDy,
+          `text-[11px] ${isDDP ? "text-sky-300/80" : "text-amber-300/80"}`, "left");
+      });
+    });
+
+    addLabel("all-reduce", L.ddpCx + L.ringDx + 0.75, 0,
+      "text-[11px] text-cyan-300/70", "left");
+    addLabel("hub", L.fsdpCx + L.hubDx, -0.55,
+      "text-xs text-amber-300/90", "center");
+
+    let curStep = 0, stepT = 0, playing = false, autoPlay = false, stepping = false;
+    const STEP_DUR = 2.4;
+    let prevT = performance.now();
+    const _v = new THREE.Vector3();
+
+    function ease(t) { return t < 0.5 ? 2*t*t : 1 - (-2*t+2)**2/2; }
+
+    function resetVis() {
+      for (const s of Object.values(sys)) {
+        s.gpus.forEach(g => {
+          g.gpu.material.emissive.setHex(0);
+          g.gpu.material.emissiveIntensity = 0;
+          g.gpu.scale.set(1, 1, 1);
+          g.mem.material.emissive.setHex(0);
+          g.mem.material.emissiveIntensity = 0;
+          g.mem.scale.set(1, 1, 1);
+          g.mem.material.opacity = 0.9;
+          g.token.visible = false;
+          g.token.position.copy(g.tokenStart);
+          g.grad.visible = false;
+          g.grad.material.opacity = 1;
+          g.grad.position.copy(g.gpu.position);
+          if (g.tempFull) { g.tempFull.visible = false; g.tempFull.material.opacity = 0; }
+        });
+        if (s.kind === "ddp") {
+          s.ringPaths.forEach(p => { p.line.material.opacity = 0.18; p.dot.visible = false; });
+        } else {
+          s.hub.material.opacity = 0.35;
+          s.toHub.forEach(p => { p.line.material.opacity = 0.2; p.dot.visible = false; });
+          s.fromHub.forEach(p => { p.line.material.opacity = 0.2; p.dot.visible = false; });
+        }
+      }
+    }
+
+    function applyStep(si, t) {
+      const e = ease(t);
+      const { ddp, fsdp } = sys;
+
+      if (si === 0) {
+        [ddp, fsdp].forEach(s => s.gpus.forEach(g => {
+          g.token.visible = true;
+          g.token.position.lerpVectors(g.tokenStart, g.gpu.position, e);
+          g.gpu.material.emissive.setHex(COL.token);
+          g.gpu.material.emissiveIntensity = 0.15 + 0.2 * Math.sin(Math.PI * e);
+        }));
+      }
+
+      if (si === 1) {
+        const pulse = 0.25 + 0.25 * Math.sin(Math.PI * 2 * e);
+        ddp.gpus.forEach(g => {
+          g.gpu.material.emissive.setHex(COL.token);
+          g.gpu.material.emissiveIntensity = pulse;
+          g.mem.material.emissive.setHex(COL.ddpMem);
+          g.mem.material.emissiveIntensity = 0.45;
+          const s = 1 + 0.04 * Math.sin(Math.PI * 2 * e);
+          g.gpu.scale.set(s, s, 1);
+        });
+
+        const lt = t < 0.5 ? ease(t * 2) : ease((t - 0.5) * 2);
+        fsdp.hub.material.opacity = 0.4 + 0.5 * Math.sin(Math.PI * e);
+
+        fsdp.toHub.forEach(p => {
+          p.line.material.opacity = 0.55;
+          p.dot.visible = t < 0.5;
+          if (t < 0.5) lp(p, lt, p.dot.position);
+        });
+        fsdp.fromHub.forEach(p => {
+          p.line.material.opacity = 0.55;
+          p.dot.visible = t >= 0.5;
+          if (t >= 0.5) lp(p, lt, p.dot.position);
+        });
+        fsdp.gpus.forEach(g => {
+          g.tempFull.visible = true;
+          const fo = t < 0.3 ? ease(t / 0.3) : t > 0.85 ? 1 - ease((t-0.85)/0.15) : 1;
+          g.tempFull.material.opacity = 0.7 * fo;
+          g.gpu.material.emissive.setHex(COL.fsdpComm);
+          g.gpu.material.emissiveIntensity = 0.25;
+        });
+      }
+
+      if (si === 2) {
+        [ddp, fsdp].forEach(s => s.gpus.forEach(g => {
+          g.grad.visible = true;
+          g.grad.position.lerpVectors(g.gpu.position, g.gradEnd, e);
+          g.gpu.material.emissive.setHex(COL.grad);
+          g.gpu.material.emissiveIntensity = 0.15 + 0.2 * Math.sin(Math.PI * e);
+        }));
+      }
+
+      if (si === 3) {
+        ddp.gpus.forEach(g => { g.grad.visible = true; g.grad.position.copy(g.gradEnd); });
+        ddp.ringPaths.forEach((p, i) => {
+          p.line.material.opacity = 0.65;
+          p.dot.visible = true;
+          lp(p, (e + i * 0.2) % 1, p.dot.position);
+        });
+
+        const hubPos = fsdp.hub.position;
+        const lt = t < 0.5 ? ease(t*2) : ease((t-0.5)*2);
+        fsdp.hub.material.opacity = 0.5 + 0.35 * Math.sin(Math.PI * e);
+
+        fsdp.gpus.forEach(g => {
+          g.grad.visible = t < 0.45;
+          if (t < 0.45) {
+            const gt = ease(t / 0.45);
+            g.grad.position.lerpVectors(g.gradEnd, hubPos, gt);
+            g.grad.material.opacity = 1 - gt * 0.6;
+          }
+        });
+
+        fsdp.fromHub.forEach(p => {
+          p.line.material.opacity = 0.45;
+          p.dot.visible = false;
+        });
+        fsdp.toHub.forEach(p => {
+          p.line.material.opacity = 0.6;
+          p.dot.visible = t >= 0.5;
+          if (t >= 0.5) { _v.copy(p.b).lerp(p.a, lt); p.dot.position.copy(_v); }
+        });
+      }
+
+      if (si === 4) {
+        const p4 = 0.3 + 0.35 * Math.sin(Math.PI * 2 * e);
+        ddp.gpus.forEach(g => {
+          g.mem.material.emissive.setHex(COL.ddpMem);
+          g.mem.material.emissiveIntensity = p4;
+          g.mem.scale.set(1 + 0.1 * Math.sin(Math.PI * e), 1 + 0.08 * Math.sin(Math.PI * e), 1);
+          g.gpu.material.emissive.setHex(COL.ddpMem);
+          g.gpu.material.emissiveIntensity = 0.2;
+          const gs = 1 + 0.03 * Math.sin(Math.PI * e);
+          g.gpu.scale.set(gs, gs, 1);
+        });
+        fsdp.gpus.forEach(g => {
+          g.mem.material.emissive.setHex(COL.fsdpMem);
+          g.mem.material.emissiveIntensity = p4 + 0.15;
+          g.mem.scale.set(1 + 0.25 * Math.sin(Math.PI * e), 1 + 0.12 * Math.sin(Math.PI * e), 1);
+          g.gpu.material.emissive.setHex(COL.fsdpMem);
+          g.gpu.material.emissiveIntensity = 0.2;
+          const gs = 1 + 0.03 * Math.sin(Math.PI * e);
+          g.gpu.scale.set(gs, gs, 1);
+        });
+        fsdp.hub.material.opacity = 0.15;
+      }
+    }
+
+    function updateUI() {
+      const s = STEPS[curStep];
+      $("phase-label").textContent = s.phase;
+      $("phase-label").className = `text-sm font-semibold ${s.phase === "Forward" ? "text-emerald-300" : s.phase === "Backward" ? "text-rose-300" : "text-violet-300"}`;
+      $("step-label").textContent = s.title;
+      $("step-detail").textContent = s.detail;
+      $("step-counter").textContent = `${curStep+1} / ${STEPS.length}`;
+      $("progress-bar").style.width = `${Math.round(stepT*100)}%`;
+    }
+
+    function setPlay(p, a) {
+      playing = p; autoPlay = a;
+      $("btn-start").textContent = p && a ? "Pause" : "Start";
+      $("btn-step").disabled = p;
+    }
+
+    function resetAll() {
+      curStep = 0; stepT = 0; stepping = false;
+      setPlay(false, false);
+      resetVis(); applyStep(0, 0); updateUI();
+    }
+
+    $("btn-start").onclick = () => {
+      if (playing && autoPlay) { setPlay(false, false); return; }
+      stepping = false; setPlay(true, true);
+    };
+    $("btn-step").onclick = () => {
+      if (playing) return;
+      stepping = true; stepT = 0; setPlay(true, false);
+    };
+    $("btn-reset").onclick = resetAll;
+
+    let viewAspect = 1;
+
+    function updateCam() {
+      const wa = WORLD.hw / WORLD.hh;
+      let hw, hh;
+      if (viewAspect >= wa) { hh = WORLD.hh; hw = hh * viewAspect; }
+      else                  { hw = WORLD.hw; hh = hw / viewAspect; }
+      camera.left = -hw; camera.right = hw;
+      camera.top = hh;   camera.bottom = -hh;
+      camera.updateProjectionMatrix();
+    }
+
+    function onResize() {
+      const r = sceneRoot.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      renderer.setSize(r.width, r.height, false);
+      viewAspect = r.width / r.height;
+      updateCam();
+      syncLabels();
+    }
+
+    window.addEventListener("resize", onResize);
+    requestAnimationFrame(() => { onResize(); resetAll(); });
+
+    function tick(now) {
+      const dt = (now - prevT) / 1000;
+      prevT = now;
+      if (playing) {
+        stepT += dt / STEP_DUR;
+        if (stepT >= 1) {
+          if (autoPlay) { curStep = (curStep+1) % STEPS.length; stepT = 0; }
+          else if (stepping) { curStep = (curStep+1) % STEPS.length; stepT = 0; stepping = false; setPlay(false, false); }
+        }
+      }
+      resetVis();
+      applyStep(curStep, Math.min(stepT, 1));
+      updateUI();
+      renderer.render(scene, camera);
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>

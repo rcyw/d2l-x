@@ -1,0 +1,21 @@
+[project]
+name = "d2l-x"
+version = "0.1.0"
+description = "Dive into Deep Learning - learning workspace with reusable PyTorch helpers"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "torch",
+    "torchvision",
+    "numpy>=1.22.0",
+    "matplotlib>=3.5.0",
+    "scipy>=1.8.0",
+    "pandas>=1.4.0",
+    "sympy>=1.10.0",
+    "streamlit>=1.18.0",
+    "plotly>=5.10.0",
+]
+
+[[tool.uv.index]]
+url = "https://pypi.tuna.tsinghua.edu.cn/simple"
+default = true
