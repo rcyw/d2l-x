@@ -1,4 +1,4 @@
-# d2l-x 目录索引
+# D2L-x 目录索引
 
 根目录按《动手学深度学习》的章节顺序组织主线内容；`x/` 目录沉淀可复用代码；`examples/`、`marp/`、`img/` 则分别保存独立示例、演示文稿和配图资源。
 
@@ -19,9 +19,8 @@
 ## 扩展专题
 
 - [机器学习数学](math/README.md)：数学基础、激活函数与常用公式。
-
 - [大语言模型](large-language-models/README.md)：包含模型原理、训练推理工程与基础设施知识。
-- [强化学习](reinforcement-learning/README.md)
+- [强化学习](reinforcement-learning/README.md)：策略优化的数学基础，以及 AReaL、verl 等训练框架的实现。
 
 ## 配套资源
 
