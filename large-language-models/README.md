@@ -21,6 +21,7 @@
 
 ## 训练与工程
 
+- [大模型预训练原理与工程实践](llm-pretraining-principles-and-engineering-practice.md)：从预测下一个 token 讲起，串联语料处理、训练框架、分布式训练与模型评测。
 - [3B / 4B 模型、BF16 / FP8 精度与训练条件：循序渐进介绍](3b-4b-bf16-fp8-training-conditions-intro.md): 梳理模型规模、数值精度与训练资源需求，并给出从推理到 RL 训练的实践路径。
 - [Megatron 是什么？为什么大模型训练需要它？](megatron-intro.md): 从单卡训练出发，讲清 TP/PP/DP/CP/EP 等并行策略及 Megatron 在超大模型训练中的系统价值。
 - [大模型训练中的 FSDP：从零开始循序渐进理解](fsdp-training-guide.md): 聚焦 FSDP 如何分片参数、梯度和优化器状态，缓解显存瓶颈并支持更大模型训练。（[交互演示](../interactive/fsdp-vs-ddp-animator.html)）
