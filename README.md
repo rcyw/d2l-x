@@ -27,6 +27,7 @@ pnpm dev
 
 Python 环境由 [uv](https://docs.astral.sh/uv/) 管理。在根目录运行 `make setup` 安装锁定的依赖。运行 Notebook 时，先用 `uv pip install --python .venv ipykernel` 为项目环境安装内核，再在编辑器中选择该环境。运行 Python 脚本可以直接使用 `uv run`。
 
+- 使用 VS Code 和 Docker 时，可以按 [Dev Container 指南](dev/devcontainers/README.md)启动仓库的 Python 环境。
 - [独立示例](examples/README.md)与[复现实验](experiments/README.md)包含运行入口；多个章节共用的模型组件与训练函数位于 [x/](x/README.md)。
 - [Math Visualizer](tools/README.md) 提供交互式数学绘图。运行 `make math-viz` 后打开 <http://localhost:8501/>。
 - 阅读外部项目源码时，`make sources-sync` 获取[已登记的参考仓库](references/sources.yaml)，`make sources-status` 查看检出状态。远程 CUDA 实验另见 [GPU 环境说明](dev/remote-gpu.md)。

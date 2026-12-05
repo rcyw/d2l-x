@@ -1,9 +1,19 @@
 {
-  "name": "D2L Development",
+  "name": "D2L-x Python",
   "build": {
-    "dockerfile": "Dockerfile",
-    "context": ".."
+    "dockerfile": "../dev/devcontainers/Dockerfile",
+    "context": "../dev/devcontainers",
+    "target": "python"
   },
+  "remoteUser": "vscode",
+  "containerEnv": {
+    "UV_PROJECT_ENVIRONMENT": "/home/vscode/.venv-d2l-x"
+  },
+  "remoteEnv": {
+    "PATH": "/home/vscode/.venv-d2l-x/bin:${containerEnv:PATH}"
+  },
+  "postCreateCommand": "uv sync --locked && uv pip install --default-index \"$PIP_INDEX_URL\" --python \"$UV_PROJECT_ENVIRONMENT/bin/python\" ipykernel",
+  "waitFor": "postCreateCommand",
   "customizations": {
     "vscode": {
       "extensions": [
@@ -14,20 +24,13 @@
         "ms-toolsai.jupyter"
       ],
       "settings": {
-        "python.defaultInterpreterPath": "/usr/local/bin/python",
-        "python.formatting.provider": "autopep8",
-        "editor.formatOnSave": true,
-        "python.linting.enabled": true,
-        "python.linting.flake8Enabled": true
+        "python.defaultInterpreterPath": "/home/vscode/.venv-d2l-x/bin/python",
+        "[python]": {
+          "editor.defaultFormatter": "ms-python.autopep8"
+        },
+        "flake8.enabled": true,
+        "editor.formatOnSave": true
       }
     }
-  },
-  "postCreateCommand": "post-create.sh",
-  "remoteUser": "vscode",
-  "containerEnv": {
-    "USE_VENV": "false",
-    "USE_UV": "false",
-    "PIP_INDEX_URL": "https://mirrors.aliyun.com/pypi/simple/",
-    "PIP_TRUSTED_HOST": "mirrors.aliyun.com"
   }
 }

@@ -1,0 +1,4 @@
+**
+!scripts/
+!scripts/post-create.sh
+!scripts/setup-python-env.sh

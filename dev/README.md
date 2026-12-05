@@ -4,6 +4,7 @@
 
 ## 共享环境
 
+- [在 Dev Container 中运行 Python 和 PyTorch](devcontainers/README.md)，包含 D2L-x 容器入口、可复用镜像和示例。
 - [连接和维护远程 GPU 实验机](remote-gpu.md)：记录 Windows + WSL2 机器的 SSH、GPU、CUDA、代理和资源边界。
 
 ## 项目运行流程
