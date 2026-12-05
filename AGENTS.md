@@ -41,3 +41,5 @@ SGLang 的 macOS 与远程 GPU 入口以 `make help` 为准。任务涉及 GPU�
 提交信息使用简洁的 Conventional Commits 风格，例如 `docs: add directory indexes` 和 `chore: add environment setup helpers`。常用 type 包括 `docs:`、`feat:`、`fix:`、`refactor:` 和 `chore:`。
 
 PR 说明应写明涉及的学习主题、已完成的验证，以及文件移动或外部源码假设。
+
+PR 统一使用 GitHub 的 **Squash and merge** 合并。使用 GitHub CLI 时执行 `gh pr merge --squash`。合并后的单个提交使用 Conventional Commits 标题。
