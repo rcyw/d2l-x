@@ -30,6 +30,7 @@
 - [references](references/README.md): 外部源码版本和参考资料记录。
 - [scripts](scripts/README.md): 开发环境和项目维护脚本。
 - [interactive](interactive/README.md): 可在浏览器中运行的交互式可视化演示（Three.js / MathJax）。
+- [Three.js 案例](site/threejs/README.md) 支持与课程笔记并排查看，先从 [Attention Atlas](site/threejs/attention-atlas/README.md) 探索 Transformer 与 DeepSeek。
 - [marp](marp/README.md): 课程或分享用的 Marp 幻灯片。
 - [img](img/README.md): 笔记中引用的 SVG、PNG、JPG 图片资源。
 - [tools](tools/README.md): 独立可运行的工具应用（如 Math Visualizer）。

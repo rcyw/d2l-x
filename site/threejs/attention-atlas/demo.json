@@ -1,0 +1,21 @@
+{
+  "title": "Attention Atlas",
+  "description": "Compare the original Transformer with DeepSeek-V4.1-Flash. Open an attention block, follow a token through the experts, or trace the KV cache during decoding.",
+  "lessons": [
+    {
+      "file": "attention-mechanisms/transformer.md",
+      "prompt": "展开掩蔽自注意力，观察哪些位置能参与计算",
+      "focus": "t-masked"
+    },
+    {
+      "file": "large-language-models/transformer-vs-moe.md",
+      "prompt": "对照稠密前馈层与 DeepSeek 的专家路由",
+      "focus": "d-moe1"
+    },
+    {
+      "file": "large-language-models/transformer-inference-intro.md",
+      "prompt": "切换 Prefill 和 Decode，观察上下文长度对全局 KV 缓存估算的影响",
+      "focus": "d-kv"
+    }
+  ]
+}

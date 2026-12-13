@@ -21,6 +21,9 @@
   font: 12px/17px var(--p9-font);
   color: var(--p9-text);
 }
+.blog-toolbar-actions:has([data-scene]) {
+  gap: 10px;
+}
 .blog-content:lang(zh) {
   font-family: var(--p9-cjk-body-font);
 }
@@ -80,6 +83,30 @@ a {
 }
 .card p {
   color: var(--reading-muted);
+}
+.grid .scene-card {
+  display: flex;
+  gap: 16px;
+  padding-block: 10px;
+}
+.scene-card img {
+  width: clamp(94px, 20cqi, 144px);
+  height: auto;
+  flex: none;
+  border: 1px solid var(--reading-edge);
+}
+.scene-card p {
+  margin-top: 4px;
+  line-height: 1.5;
+}
+@container blog (max-width: 460px) {
+  .grid .scene-card {
+    display: flow-root;
+  }
+  .scene-card img {
+    float: right;
+    margin: 0 0 6px 12px;
+  }
 }
 .demo-runner {
   width: 100%;

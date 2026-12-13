@@ -33,5 +33,6 @@
 
 ## 架构对比
 
+- [Attention Atlas 3D 演示](../site/threejs/attention-atlas/README.md) 展开 DeepSeek-V4.1-Flash 的专家路由，跟踪预填充与解码时的全局 KV 缓存。
 - [Transformer 与混合专家模型(MoE)对比](transformer-vs-moe.md): 架构差异、路由器机制和训练挑战。（[交互演示](../interactive/transformer-vs-moe.html)）
 - [Dense、MoE、MLA、GQA：循序渐进介绍](dense-moe-mla-gqa.md): 从参数激活与 Attention KV 优化两个维度，对比四类关键架构概念与工程影响。

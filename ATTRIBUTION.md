@@ -96,3 +96,7 @@
 ## 学习桌面
 
 桌面窗口、阅读控件和部分样式改编自 Wayne（rcyw）的 Desk，采用 MIT 许可。字体分别保留 ChicagoKare、Inter、Noto Sans SC 的许可与署名。React、React DOM 和 Mermaid 等浏览器依赖分别遵循其发行包中的许可，离线构建附带相应说明。[Desk](https://github.com/rcyw/desk) · [组件与字体许可](site/vendor/desk/)
+
+## Three.js 交互演示
+
+[Attention Atlas](site/threejs/attention-atlas/index.tsx) 的模型结构、三维场景、动画与讲解改编自 cofy-x contributors 的 [threejs-x-space](https://github.com/cofy-x/threejs-x-space/tree/1537b23a063d6486fb09d4840e48cca1cafa7e11/packages/experience-attention-atlas)。D2L-x 为课程分屏和移动端调整了布局，并将演示关联到相关笔记。原作的视觉灵感来自 Peter Gostev 的 [Original Transformer vs DeepSeek](https://transformer-architecture.petergostev.chatgpt.site/)。[原作与浏览器依赖的 MIT 许可及署名](licenses/attention-atlas-MIT.txt)

@@ -15,6 +15,8 @@
   },
   "include": [
     "desktop.tsx",
+    "threejs/**/*.ts",
+    "threejs/**/*.tsx",
     "vendor/**/*.ts",
     "vendor/**/*.tsx"
   ]

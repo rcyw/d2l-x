@@ -43,6 +43,15 @@ let previous:
 const split = () => innerWidth >= 1000;
 let secondary: HTMLIFrameElement | null = null;
 
+// Moving the reader into a desktop window reloads an existing iframe.
+// Wait until it is in place before starting WebGL, and retain the lesson focus.
+function loadScene() {
+  const link = reader.querySelector<HTMLAnchorElement>("a[data-scene]");
+  if (!link) return;
+  link.search = location.search;
+  reader.querySelector<HTMLIFrameElement>(".demo-runner")!.src = link.href;
+}
+
 function bounds(view: DesktopViewport, app: App): Bounds {
   const room =
     view.height - (view.menuHeight ?? 20) - (view.stripHeight ?? 24) - 28;
@@ -103,6 +112,7 @@ function Content({ window: win, desktop }: AppWindowProps) {
   useLayoutEffect(() => {
     if (win.appId === primary) {
       host.current!.append(reader);
+      loadScene();
       if (win.title !== windowTitle) desktop.setTitle(win.id, windowTitle);
       if (location.hash)
         requestAnimationFrame(() => {
@@ -281,6 +291,7 @@ if (self === top) {
   });
 } else {
   document.documentElement.classList.add("embedded");
+  loadScene();
   parent.postMessage(
     { type: "study-title", title: windowTitle },
     location.origin,

@@ -6,6 +6,7 @@ import MarkdownIt from "markdown-it";
 import texmath from "markdown-it-texmath";
 import katex from "katex";
 import GithubSlugger from "github-slugger";
+import { buildScenes, listScenes } from "./threejs/build.mjs";
 
 const site = path.dirname(fileURLToPath(import.meta.url));
 const root = path.dirname(site);
@@ -74,6 +75,7 @@ for (const token of docs.get(entry).tokens) {
 const chapters = groups.flatMap((group) => group.chapters);
 for (const file of chapters) loadDir(path.dirname(file));
 load(extra);
+const scenes = listScenes(docs);
 const chapterOf = (file) =>
   file === extra
     ? "recurrent-neural-networks/README.md"
@@ -104,6 +106,12 @@ function destination(file, href, image) {
   );
   if (target === "interactive/README.md")
     return relative(file, "interactive/index.html") + suffix;
+  if (target === "site/threejs/README.md")
+    return relative(file, "interactive/index.html") + "#threejs";
+  if (target.startsWith("site/threejs/")) {
+    const scene = scenes.find(({ id }) => target === `site/threejs/${id}/README.md`);
+    if (scene) return relative(file, scene.file) + suffix;
+  }
   if (
     /^interactive\/[\w-]+\.html$/.test(target) &&
     fs.existsSync(path.join(root, target))
@@ -277,8 +285,40 @@ function catalog(index) {
   );
 }
 
-// The demo README pairs runnable examples with their original lesson files.
+const demoIndex = "interactive/index.html";
+const standalone = fs
+  .readdirSync(path.join(root, "interactive"))
+  .filter((file) => file.endsWith(".html") && file !== "index.html")
+  .sort();
+const demoPages = [
+  demoIndex,
+  ...scenes.map((scene) => scene.file),
+  ...standalone.map((name) => "interactive/" + name),
+];
+
+function sceneCatalog() {
+  const cards = scenes.map(({ id, file, title, description, preview }) => {
+    const image = preview
+      ? `<img src="threejs/run/${id}.svg" width="144" height="82" alt="">`
+      : "";
+    return `<a class="card scene-card" href="${relative(demoIndex, file)}">${image}<div><h3>${escape(title)}</h3><p>${escape(description)}</p></div></a>`;
+  });
+  return `<section id="threejs" lang="en"><h2>Three.js</h2><div class="grid">${cards.join("")}</div></section>`;
+}
+
 const lessonDemos = new Map();
+function addLessonDemo(lesson, source, title) {
+  if (!lessonDemos.has(lesson)) lessonDemos.set(lesson, []);
+  lessonDemos.get(lesson).push({ source, title });
+}
+for (const scene of scenes) {
+  for (const { file, prompt, focus } of scene.lessons) {
+    const query = focus ? "?focus=" + encodeURIComponent(focus) : "";
+    addLessonDemo(file, scene.file + query, `${scene.title} · ${prompt}`);
+  }
+}
+
+// Standalone HTML demos still use the original README for lesson links.
 for (const token of md.parse(read("interactive/README.md"), {})) {
   const hrefs = (token.children ?? [])
     .filter((child) => child.type === "link_open")
@@ -290,8 +330,7 @@ for (const token of md.parse(read("interactive/README.md"), {})) {
     if (!docs.has(lesson)) continue;
     const source = path.join("interactive", demo);
     const title = read(source).match(/<title>(.*?)<\/title>/is)[1];
-    if (!lessonDemos.has(lesson)) lessonDemos.set(lesson, []);
-    lessonDemos.get(lesson).push({ source, title });
+    addLessonDemo(lesson, source, title);
   }
 }
 
@@ -316,23 +355,12 @@ function page(doc, demoBody) {
   const directoryIndex = directoryPages.indexOf(file);
   const home = directoryIndex >= 0;
   const app = demoBody === undefined ? "Courses" : "Demos";
-  const demoIndex = "interactive/index.html";
   const readingList =
     app === "Courses"
       ? home
         ? directoryPages
         : order.get(chapterOf(file))
-      : fs
-          .readdirSync(path.join(root, "interactive"))
-          .filter((name) => name.endsWith(".html"))
-          .sort((a, b) =>
-            a === "index.html"
-              ? -1
-              : b === "index.html"
-                ? 1
-                : a.localeCompare(b),
-          )
-          .map((name) => "interactive/" + name);
+      : demoPages;
   const pos = readingList.indexOf(file);
   const button = (url, label, current) =>
     `<a class="p9-button surface-button" href="${escape(url)}"${current ? ' aria-current="page"' : ""}>${label}</a>`;
@@ -350,10 +378,14 @@ function page(doc, demoBody) {
   const assetsPath = relative(file, "assets");
   const courses = relative(file, "index.html"),
     demos = relative(file, demoIndex);
+  const source = home ? sourceURL : doc.source ?? `${sourceURL}/blob/main/${file}`;
+  const expand = doc.runner
+    ? `<a data-scene href="${doc.runner}" target="_blank" rel="noopener" aria-label="Open scene in a new tab">Expand ↗</a>`
+    : "";
   return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(home ? "学习目录" : title)} · D2L-x</title><link rel="stylesheet" href="${assetsPath}/desktop.css"><script src="${assetsPath}/preferences.js"></script></head>
 <body data-app="${app}" data-window-title="${playingDemo ? "Demos · " + escape(demoCaptions.get(path.basename(file)) ?? title) : app}" data-courses="${courses}" data-demos="${demos}"><div id="shell"></div>
 <main id="reader" class="blog-window">
-<nav class="blog-toolbar" aria-label="Study navigation">${button(courses, "Courses", home)}${button(demos, "Demos", file === demoIndex)}<div class="blog-toolbar-actions">${home ? link(relative(file, "attribution.html"), "Credits") : ""}${link(home ? sourceURL : sourceURL + "/blob/main/" + file, "Source ↗")}</div></nav>
+<nav class="blog-toolbar" aria-label="Study navigation">${button(courses, "Courses", home)}${button(demos, "Demos", file === demoIndex)}<div class="blog-toolbar-actions">${home ? link(relative(file, "attribution.html"), "Credits") : ""}${expand}${link(source, "Source ↗")}</div></nav>
 <div class="blog-content" tabindex="-1">${playingDemo ? body : `<article class="blog-page ${home || file === demoIndex ? "directory" : "article-prose"}">${body}${related.length ? `<section><h2>配套演示</h2><ul>${related.map((item) => "<li>" + item + "</li>").join("")}</ul></section>` : ""}</article>`}</div>
 <footer class="reading-footer blog-footer"><nav class="blog-pagination" aria-label="Pagination"><span class="pagination-count">${home ? "Page " + (directoryIndex + 1) + " of " + directoryPages.length : pos + 1 + " / " + readingList.length}</span><div>${arrow("prev", readingList[pos - 1])}${arrow("next", readingList[pos + 1])}</div></nav>${playingDemo ? "" : controls}</footer></main>
 <script defer src="${assetsPath}/desktop.js"></script>
@@ -363,12 +395,11 @@ ${body.includes('<pre class="mermaid">') ? '<script defer src="' + assetsPath + 
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(path.join(out, "assets"), { recursive: true });
 const credits = read("ATTRIBUTION.md").replace(/\]\((?!https?:)([^)]+)\)/g, (_, href) =>
-  `](${sourceURL}/blob/main/${href})`);
+  href.startsWith("licenses/") ? `](assets/${path.basename(href)})` : `](${sourceURL}/blob/main/${href})`);
 fs.writeFileSync(path.join(out, "attribution.html"), `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>来源与署名 · D2L-x</title><main><a href="index.html">Courses</a>${md.render(credits)}<p><a href="assets/d2l-zh-Apache-2.0.txt">Apache License 2.0</a></p></main></html>`);
-fs.copyFileSync(path.join(root, "licenses/d2l-zh-Apache-2.0.txt"), path.join(out, "assets/d2l-zh-Apache-2.0.txt"));
-for (const [source, dest] of [["LICENSE", "project-MIT.txt"], ["licenses/CC-BY-SA-4.0.txt", "CC-BY-SA-4.0.txt"]]) {
-  fs.copyFileSync(path.join(root, source), path.join(out, "assets", dest));
-}
+fs.copyFileSync(path.join(root, "LICENSE"), path.join(out, "assets/project-MIT.txt"));
+for (const file of fs.globSync("licenses/*.txt", { cwd: root }))
+  fs.copyFileSync(path.join(root, file), path.join(out, "assets", path.basename(file)));
 for (const dependency of ["react", "react-dom"]) {
   fs.copyFileSync(path.join(site, "node_modules", dependency, "LICENSE"), path.join(out, "assets", dependency + "-LICENSE.txt"));
 }
@@ -385,15 +416,24 @@ fs.copyFileSync(
 );
 const demoDir = path.join(out, "interactive");
 fs.mkdirSync(path.join(demoDir, "run"), { recursive: true });
-for (const file of fs
-  .readdirSync(path.join(root, "interactive"))
-  .filter((f) => f.endsWith(".html"))) {
+await buildScenes(scenes, demoDir, escape);
+for (const scene of scenes) {
+  const runner = `run/${scene.id}.html`;
+  const source = `${sourceURL}/tree/main/site/threejs/${scene.id}`;
+  const body = `<iframe class="demo-runner" title="${escape(scene.title)}"></iframe>`;
+  fs.writeFileSync(
+    path.join(out, scene.file),
+    page({ ...scene, source, runner }, body),
+  );
+}
+for (const file of ["index.html", ...standalone]) {
   const source = read("interactive/" + file);
   const title = source.match(/<title>(.*?)<\/title>/is)[1];
   let body;
   if (file === "index.html") {
     body =
       "<h1>交互演示</h1>" +
+      sceneCatalog() +
       [...source.matchAll(/<section>[\s\S]*?<\/section>/g)]
         .map((m) => m[0])
         .join("");
@@ -457,6 +497,8 @@ console.log(
     " pages, " +
     chapters.length +
     " chapters, " +
+    scenes.length +
+    (scenes.length === 1 ? " Three.js scene, " : " Three.js scenes, ") +
     assets.size +
     " illustrations.",
 );

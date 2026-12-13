@@ -14,6 +14,7 @@ D2L-x 是独立维护的中文深度学习笔记，从《动手学深度学习�
 | --- | --- |
 | 训练第一个模型 | [张量操作](preliminaries/torch-quick-reference.ipynb) → [线性回归](linear-networks/linear-regression.md) → [从零实现（Notebook）](linear-networks/linear-regression-scratch.ipynb) |
 | 比较网络结构 | [卷积神经网络](convolutional-neural-networks/README.md) · [循环神经网络](recurrent-neural-networks/README.md) · [注意力机制](attention-mechanisms/README.md) |
+| 拆解 Transformer 和 DeepSeek 的计算过程 | [Attention Atlas 3D 演示](https://rcyw.github.io/d2l-x/interactive/threejs/attention-atlas.html) · [Three.js 案例开发指南](site/threejs/README.md) |
 | 读懂公式与导数 | [机器学习数学](math/README.md) · [激活函数及其导数](math/activation-functions/README.md) |
 | 理解大语言模型 | [大语言模型专题](large-language-models/README.md) · [Transformer 与 MoE](large-language-models/transformer-vs-moe.md) |
 | 理解策略优化 | [强化学习专题](reinforcement-learning/README.md) · [PPO 的裁剪机制](reinforcement-learning/policy-optimization/ppo.md) |

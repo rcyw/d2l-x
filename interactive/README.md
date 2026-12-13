@@ -1,6 +1,8 @@
 # Interactive Visualizations
 
-Standalone HTML demos for exploring deep learning concepts in the browser. Each file uses Three.js, MathJax, or vanilla JavaScript to provide interactive 3D surfaces, network diagrams, and step-by-step calculation walkthroughs.
+The [Three.js collection](../site/threejs/README.md) runs in the course site. Start with [Attention Atlas](../site/threejs/attention-atlas/README.md) to compare the original Transformer and DeepSeek-V4.1-Flash.
+
+The standalone HTML demos below also open directly from [index.html](index.html). They use Three.js, MathJax, or vanilla JavaScript to illustrate surfaces, networks, and calculations.
 
 ## Demos
 

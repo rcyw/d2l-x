@@ -14,6 +14,7 @@
 
 ## 补充材料
 
+- [Attention Atlas 3D 演示](../site/threejs/attention-atlas/README.md) 对照 Transformer 与 DeepSeek-V4.1-Flash，观察每个位置能读取哪些 token。
 - [Attention 机制详解：从直观认知到数学原理](attention.md)
 - [自注意力机制详解](self-attention.md)
 - [位置编码可视化学习](positional-encoding.md)
