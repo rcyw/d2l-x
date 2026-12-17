@@ -4,11 +4,11 @@ The course site presents these demos in **Demos → Three.js**. [Attention Atlas
 
 ## Preview
 
-Run `pnpm install --frozen-lockfile` and `pnpm dev` from the repository root. Open the [local catalog](http://127.0.0.1:4321/interactive/index.html#threejs) or [Attention Atlas](http://127.0.0.1:4321/interactive/threejs/attention-atlas.html). Run `pnpm build` again after edits and refresh the page. The static preview does not watch source files.
+Run `pnpm install --frozen-lockfile` and `pnpm dev` from the repository root. Open the [local catalog](http://127.0.0.1:4321/interactive/index.html#threejs) or [Attention Atlas](http://127.0.0.1:4321/interactive/threejs/attention-atlas.html). The development server rebuilds after edits. Refresh the page when the build completes.
 
 ## Add a scene
 
-Create a kebab-case folder under `site/threejs/`. For example, a folder named `vector-sum` produces `interactive/threejs/vector-sum.html`. The [scene builder](build.mjs) finds each folder containing `demo.json`. The [course builder](../build.mjs) uses that metadata for the catalog, pagination, source link, and lesson links.
+Create a kebab-case folder under `site/threejs/`. For example, a folder named `vector-sum` produces `interactive/threejs/vector-sum.html`. The [scene builder](build.ts) finds each folder containing `demo.json`. The [course builder](../build.ts) uses that metadata for the catalog, pagination, source link, and lesson links.
 
 1. Describe the demo in `demo.json`. Only `title` and `description` are required. Each optional lesson needs a repository-relative Markdown path and a short learning prompt. The build rejects unknown lessons. An optional `focus` value lets that lesson open a specific part of the scene.
 

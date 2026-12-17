@@ -59,8 +59,8 @@ function bounds(view: DesktopViewport, app: App): Bounds {
     const half = Math.floor((view.width - 28) / 2);
     return { x: half + 16, y: 40, width: half, height: room - 8 };
   }
-  const width = Math.min(1064, view.width - (view.width >= 1100 ? 176 : 132));
-  const height = Math.min(reader.querySelector(".directory") ? 510 : 690, room);
+  const width = Math.min(1152, view.width - (view.width >= 1100 ? 176 : 132));
+  const height = Math.min(reader.querySelector(".directory") ? 580 : 960, room);
   return {
     x: Math.round((view.width - width) / 2 - 18),
     y: (view.menuHeight ?? 20) + Math.max(8, Math.min(84, (room - height) / 2)),
@@ -110,17 +110,24 @@ function launch(app: App, url?: string, anchor: HTMLElement | null = null) {
 function Content({ window: win, desktop }: AppWindowProps) {
   const host = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
+    if (win.appId === primary && win.title !== windowTitle)
+      desktop.setTitle(win.id, windowTitle);
+  }, [desktop, win.appId, win.id, win.title]);
+
+  // Title updates must not remount the reader or reload the demo iframe.
+  useLayoutEffect(() => {
     if (win.appId === primary) {
       host.current!.append(reader);
       loadScene();
-      if (win.title !== windowTitle) desktop.setTitle(win.id, windowTitle);
       if (location.hash)
         requestAnimationFrame(() => {
           try {
             document
               .getElementById(decodeURIComponent(location.hash.slice(1)))
               ?.scrollIntoView();
-          } catch {}
+          } catch {
+            // Ignore malformed URL fragments and keep the reader open.
+          }
         });
       return () => {
         reader.remove();
@@ -132,7 +139,7 @@ function Content({ window: win, desktop }: AppWindowProps) {
     return () => {
       secondary = null;
     };
-  }, [win.id]);
+  }, [win.appId, win.id]);
   return (
     <div className="study-host" ref={host}>
       {win.appId !== primary && (
@@ -211,12 +218,26 @@ function Shell() {
         setStrip(value);
         try {
           localStorage.setItem("d2l-x:strip", String(value));
-        } catch {}
+        } catch {
+          // The in-memory preference still works when storage is unavailable.
+        }
       }}
       onAbout={() =>
         api.dialog({
           title: "About D2L-x",
-          message: "D2L-x · 深度学习课程与交互演示",
+          message: (
+            <>
+              D2L-x · 深度学习课程与交互演示
+              <br />
+              <a
+                href={new URL("attribution.html", urls.Courses).href}
+                target="_blank"
+                rel="noopener"
+              >
+                Credits ↗
+              </a>
+            </>
+          ),
         })
       }
       onReady={(value) => {
@@ -249,6 +270,7 @@ if (self === top) {
     const a = (event.target as Element)?.closest<HTMLAnchorElement>("a[href]");
     if (
       !a ||
+      a.target === "_blank" ||
       !api ||
       event.defaultPrevented ||
       event.button ||

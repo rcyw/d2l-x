@@ -30,6 +30,9 @@
 .blog-page.article-prose {
   font-size: calc(1rem * var(--reading-scale));
 }
+.blog-page:has(.reading-layout.has-outline) {
+  width: min(100%, 1024px);
+}
 .article-prose h1 {
   font: 600 calc(1.65rem * var(--reading-scale))/1.35 var(--p9-cjk-body-font);
   margin-top: 0;

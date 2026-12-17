@@ -10,6 +10,10 @@
     "build": "pnpm --filter @d2l-x/site build",
     "preview": "pnpm --filter @d2l-x/site preview",
     "check": "pnpm --filter @d2l-x/site check",
-    "typecheck": "pnpm --filter @d2l-x/site typecheck"
+    "typecheck": "pnpm --filter @d2l-x/site typecheck",
+    "lint": "pnpm --filter @d2l-x/site lint",
+    "lint:fix": "pnpm --filter @d2l-x/site lint:fix",
+    "format": "pnpm --filter @d2l-x/site format",
+    "format:check": "pnpm --filter @d2l-x/site format:check"
   }
 }

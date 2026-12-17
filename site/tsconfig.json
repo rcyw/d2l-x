@@ -11,13 +11,11 @@
     "jsx": "react-jsx",
     "strict": true,
     "noEmit": true,
-    "skipLibCheck": true
+    "skipLibCheck": true,
+    "allowImportingTsExtensions": true
   },
   "include": [
-    "desktop.tsx",
-    "threejs/**/*.ts",
-    "threejs/**/*.tsx",
-    "vendor/**/*.ts",
-    "vendor/**/*.tsx"
+    "**/*.ts",
+    "**/*.tsx"
   ]
 }

@@ -1,4 +1,9 @@
-import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
+import {
+  Canvas,
+  useFrame,
+  useThree,
+  type ThreeEvent,
+} from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei/core/OrbitControls";
 import { Html } from "@react-three/drei/web/Html";
 import {
@@ -14,7 +19,12 @@ import {
 } from "react";
 import * as THREE from "three";
 import WebGL from "three/addons/capabilities/WebGL.js";
-import { ROLE_COLORS, type AtlasEdge, type AtlasNode, type AtlasView } from "./architecture";
+import {
+  ROLE_COLORS,
+  type AtlasEdge,
+  type AtlasNode,
+  type AtlasView,
+} from "./architecture";
 import { getMechanism } from "./mechanisms";
 import { ModuleInternals } from "./module-internals";
 
@@ -70,8 +80,25 @@ const SHORT_LABELS: Record<string, string> = {
 // Keep the two backbones legible side by side on phones. The component
 // browser, zoom and single-model views retain access to every module.
 const COMPACT_COMPARISON = new Set([
-  "t-input", "t-self", "t-ff", "t-encoded", "t-target", "t-masked", "t-cross", "t-dff", "t-softmax",
-  "d-input", "d-swa", "d-full", "d-reuse", "d-encoded", "d-kv", "d-dec-full", "d-dec-moe2", "d-dec-reuse2", "d-head",
+  "t-input",
+  "t-self",
+  "t-ff",
+  "t-encoded",
+  "t-target",
+  "t-masked",
+  "t-cross",
+  "t-dff",
+  "t-softmax",
+  "d-input",
+  "d-swa",
+  "d-full",
+  "d-reuse",
+  "d-encoded",
+  "d-kv",
+  "d-dec-full",
+  "d-dec-moe2",
+  "d-dec-reuse2",
+  "d-head",
 ]);
 const LEADER_ROW_OFFSETS: Record<string, number> = {
   "d-full": -0.2,
@@ -84,10 +111,18 @@ const LEADER_ROW_OFFSETS: Record<string, number> = {
 
 type ControlsHandle = ComponentRef<typeof OrbitControls>;
 
-function positionOf(node: AtlasNode, exploded: boolean, spread = 0): THREE.Vector3 {
+function positionOf(
+  node: AtlasNode,
+  exploded: boolean,
+  spread = 0,
+): THREE.Vector3 {
   const [x, y, z] = node.position;
-  const rowOffset = spread > 0 ? AUXILIARY_ROW_OFFSETS[node.id] ?? 0 : 0;
-  return new THREE.Vector3(x + (node.model === "original" ? -spread : spread), 0.6 + (y + rowOffset - 0.6) * (exploded ? 1.28 : 1), z);
+  const rowOffset = spread > 0 ? (AUXILIARY_ROW_OFFSETS[node.id] ?? 0) : 0;
+  return new THREE.Vector3(
+    x + (node.model === "original" ? -spread : spread),
+    0.6 + (y + rowOffset - 0.6) * (exploded ? 1.28 : 1),
+    z,
+  );
 }
 
 function blockHeight(node: AtlasNode): number {
@@ -102,8 +137,16 @@ function labelSide(node: AtlasNode): -1 | 1 {
   return node.position[0] < 7 ? -1 : 1;
 }
 
-function isPrefillReplay(node: AtlasNode, phase: AtlasSceneProps["phase"]): boolean {
-  return phase === "prefill" && node.model === "deepseek" && node.position[0] >= 7 && node.id !== "d-kv";
+function isPrefillReplay(
+  node: AtlasNode,
+  phase: AtlasSceneProps["phase"],
+): boolean {
+  return (
+    phase === "prefill" &&
+    node.model === "deepseek" &&
+    node.position[0] >= 7 &&
+    node.id !== "d-kv"
+  );
 }
 
 function GraphicsFallback({ onRetry }: { onRetry?: () => void }) {
@@ -168,7 +211,8 @@ function ContextMonitor({ onLost }: { onLost: () => void }) {
       onLost();
     };
     gl.domElement.addEventListener("webglcontextlost", handleLost);
-    return () => gl.domElement.removeEventListener("webglcontextlost", handleLost);
+    return () =>
+      gl.domElement.removeEventListener("webglcontextlost", handleLost);
   }, [gl, onLost]);
   return null;
 }
@@ -190,7 +234,10 @@ function useSceneGeometry(): SceneGeometry {
       arrow: new THREE.ConeGeometry(0.075, 0.19, 5),
     };
   }, []);
-  useEffect(() => () => Object.values(geometry).forEach((item) => item.dispose()), [geometry]);
+  useEffect(
+    () => () => Object.values(geometry).forEach((item) => item.dispose()),
+    [geometry],
+  );
   return geometry;
 }
 
@@ -208,7 +255,11 @@ function makeChips(node: AtlasNode): Chip[] {
       for (let row = 0; row < 3; row++) {
         const height = 0.08 + ((column * 7 + row * 3) % 7) * 0.037;
         chips.push({
-          position: [(column / 11 - 0.5) * width * 0.8, height / 2 - 0.14, (row - 1) * 0.29],
+          position: [
+            (column / 11 - 0.5) * width * 0.8,
+            height / 2 - 0.14,
+            (row - 1) * 0.29,
+          ],
           scale: [0.07, height, 0.11],
           active: true,
         });
@@ -220,7 +271,8 @@ function makeChips(node: AtlasNode): Chip[] {
         chips.push({
           position: [
             ((head % 4) - 1.5) * width * 0.215 + ((cell % 2) - 0.5) * 0.115,
-            (Math.floor(head / 4) - 0.5) * 0.31 + (Math.floor(cell / 2) - 1) * 0.075,
+            (Math.floor(head / 4) - 0.5) * 0.31 +
+              (Math.floor(cell / 2) - 1) * 0.075,
             0.31,
           ],
           scale: [0.076, 0.049, 0.23],
@@ -294,7 +346,10 @@ function InternalComponents({
       transform.scale.set(...chip.scale);
       transform.updateMatrix();
       mesh.setMatrixAt(index, transform.matrix);
-      mesh.setColorAt(index, color.clone().multiplyScalar(chip.active ? 1.2 : 0.4));
+      mesh.setColorAt(
+        index,
+        color.clone().multiplyScalar(chip.active ? 1.2 : 0.4),
+      );
     });
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
@@ -353,18 +408,32 @@ function ArchitectureBlock({
   const gl = useThree((state) => state.gl);
   const invalidate = useThree((state) => state.invalidate);
   const narrow = useThree((state) => state.size.width < 560);
-  const caption = externalLabels ? node.shortTitle : SHORT_LABELS[node.shortTitle] ?? node.shortTitle;
+  const caption = externalLabels
+    ? node.shortTitle
+    : (SHORT_LABELS[node.shortTitle] ?? node.shortTitle);
   const width = node.width ?? 2.25;
   const height = blockHeight(node);
   const color = ROLE_COLORS[node.kind];
-  const position = useMemo(() => positionOf(node, exploded, spread), [node, exploded, spread]);
+  const position = useMemo(
+    () => positionOf(node, exploded, spread),
+    [node, exploded, spread],
+  );
   const emphasized = !muted && (selected || hovered);
   const muteFactor = muted ? 0.12 : 1;
   const side = labelSide(node);
-  const labelYOffset = externalLabels ? LEADER_ROW_OFFSETS[node.id] ?? 0 : 0;
-  const labelFontSize = externalLabels ? 11 : narrow && view === "compare" ? 9 : 10;
-  const showLabel = view !== "compare" || selected || externalLabels ||
-    (narrow ? COMPACT_COMPARISON.has(node.id) : node.kind !== "norm" || node.model === "deepseek");
+  const labelYOffset = externalLabels ? (LEADER_ROW_OFFSETS[node.id] ?? 0) : 0;
+  const labelFontSize = externalLabels
+    ? 11
+    : narrow && view === "compare"
+      ? 9
+      : 10;
+  const showLabel =
+    view !== "compare" ||
+    selected ||
+    externalLabels ||
+    (narrow
+      ? COMPACT_COMPARISON.has(node.id)
+      : node.kind !== "norm" || node.model === "deepseek");
   const leaderGeometry = useMemo(() => {
     const a = new THREE.Vector3(side * (width / 2 + 0.045), 0, 0.65);
     const b = new THREE.Vector3(side * (width / 2 + 0.3), 0, 0.65);
@@ -372,40 +441,65 @@ function ArchitectureBlock({
     return new THREE.BufferGeometry().setFromPoints([a, b, b, c]);
   }, [side, width, labelYOffset]);
   useEffect(() => () => leaderGeometry.dispose(), [leaderGeometry]);
-  const measureLabel = useCallback((element: HTMLButtonElement | null) => {
-    labelObserver.current?.disconnect();
-    label.current = element;
-    if (!element) return;
-    labelObserver.current = new ResizeObserver(([entry]) => {
-      if (!entry) return;
-      const width = entry.borderBoxSize[0]?.inlineSize ?? entry.contentRect.width + 14;
-      if (width > 0 && Math.abs(width - labelWidth.current) > 0.5) {
-        labelWidth.current = width;
-        invalidate();
-      }
-    });
-    labelObserver.current.observe(element);
-  }, [invalidate]);
+  const measureLabel = useCallback(
+    (element: HTMLButtonElement | null) => {
+      labelObserver.current?.disconnect();
+      label.current = element;
+      if (!element) return;
+      labelObserver.current = new ResizeObserver(([entry]) => {
+        if (!entry) return;
+        const width =
+          entry.borderBoxSize[0]?.inlineSize ?? entry.contentRect.width + 14;
+        if (width > 0 && Math.abs(width - labelWidth.current) > 0.5) {
+          labelWidth.current = width;
+          invalidate();
+        }
+      });
+      labelObserver.current.observe(element);
+    },
+    [invalidate],
+  );
   useEffect(() => () => labelObserver.current?.disconnect(), []);
-  const calculateLabelPosition = useCallback((object: THREE.Object3D, camera: THREE.Camera, size: { width: number; height: number }): [number, number] => {
-    projectedLabel.setFromMatrixPosition(object.matrixWorld).project(camera);
-    const x = (projectedLabel.x * 0.5 + 0.5) * size.width;
-    const y = (-projectedLabel.y * 0.5 + 0.5) * size.height;
-    // Keep visible annotations inside the canvas without pinning off-screen nodes to its edges.
-    if (x < 0 || x > size.width || y < 0 || y > size.height) return [x, y];
-    const width = labelWidth.current || caption.length * labelFontSize * 0.64 + 14;
-    const inset = Math.min(size.width / 2, width / 2 + 7);
-    if (externalLabels) {
-      return [side < 0
-        ? THREE.MathUtils.clamp(x, Math.min(width + 7, size.width / 2), size.width - 7)
-        : THREE.MathUtils.clamp(x, 7, Math.max(size.width - width - 7, size.width / 2)), y];
-    }
-    return [THREE.MathUtils.clamp(x, inset, size.width - inset), y];
-  }, [projectedLabel, caption, labelFontSize, externalLabels, side]);
+  const calculateLabelPosition = useCallback(
+    (
+      object: THREE.Object3D,
+      camera: THREE.Camera,
+      size: { width: number; height: number },
+    ): [number, number] => {
+      projectedLabel.setFromMatrixPosition(object.matrixWorld).project(camera);
+      const x = (projectedLabel.x * 0.5 + 0.5) * size.width;
+      const y = (-projectedLabel.y * 0.5 + 0.5) * size.height;
+      // Keep visible annotations inside the canvas without pinning off-screen nodes to its edges.
+      if (x < 0 || x > size.width || y < 0 || y > size.height) return [x, y];
+      const width =
+        labelWidth.current || caption.length * labelFontSize * 0.64 + 14;
+      const inset = Math.min(size.width / 2, width / 2 + 7);
+      if (externalLabels) {
+        return [
+          side < 0
+            ? THREE.MathUtils.clamp(
+                x,
+                Math.min(width + 7, size.width / 2),
+                size.width - 7,
+              )
+            : THREE.MathUtils.clamp(
+                x,
+                7,
+                Math.max(size.width - width - 7, size.width / 2),
+              ),
+          y,
+        ];
+      }
+      return [THREE.MathUtils.clamp(x, inset, size.width - inset), y];
+    },
+    [projectedLabel, caption, labelFontSize, externalLabels, side],
+  );
   useFrame(({ camera }) => {
     if (label.current) {
-      const display = !hideLabels && (showLabel || camera.zoom > 30) ? "block" : "none";
-      if (label.current.style.display !== display) label.current.style.display = display;
+      const display =
+        !hideLabels && (showLabel || camera.zoom > 30) ? "block" : "none";
+      if (label.current.style.display !== display)
+        label.current.style.display = display;
     }
   });
 
@@ -417,8 +511,17 @@ function ArchitectureBlock({
   if (muted) {
     return (
       <group position={position}>
-        <lineSegments geometry={geometry.frame} scale={[width, height, 1.18]} raycast={NO_RAYCAST}>
-          <lineBasicMaterial color="#6d8c99" transparent opacity={0.065} depthWrite={false} />
+        <lineSegments
+          geometry={geometry.frame}
+          scale={[width, height, 1.18]}
+          raycast={NO_RAYCAST}
+        >
+          <lineBasicMaterial
+            color="#6d8c99"
+            transparent
+            opacity={0.065}
+            depthWrite={false}
+          />
         </lineSegments>
       </group>
     );
@@ -461,38 +564,76 @@ function ArchitectureBlock({
           geometry={geometry.cube}
           position={[0, -height / 2, 0]}
           scale={[width, 0.046, 1.18]}
-            >
-          <meshStandardMaterial color={color} transparent opacity={(dimmed ? 0.22 : 0.5) * muteFactor} metalness={0.23} roughness={0.55} depthWrite={!muted} />
+        >
+          <meshStandardMaterial
+            color={color}
+            transparent
+            opacity={(dimmed ? 0.22 : 0.5) * muteFactor}
+            metalness={0.23}
+            roughness={0.55}
+            depthWrite={!muted}
+          />
         </mesh>
         <mesh
           geometry={geometry.cube}
           position={[-width / 2, 0, 0]}
           scale={[0.05, height, 1.18]}
-            >
-          <meshBasicMaterial color={color} transparent opacity={(dimmed ? 0.22 : 0.58) * muteFactor} depthWrite={!muted} />
+        >
+          <meshBasicMaterial
+            color={color}
+            transparent
+            opacity={(dimmed ? 0.22 : 0.58) * muteFactor}
+            depthWrite={!muted}
+          />
         </mesh>
-        <InternalComponents node={node} geometry={geometry} selected={false} dimmed={dimmed} muted={muted} />
+        <InternalComponents
+          node={node}
+          geometry={geometry}
+          selected={false}
+          dimmed={dimmed}
+          muted={muted}
+        />
         {emphasized && (
           <lineSegments
             geometry={geometry.frame}
             scale={[width + 0.16, height + 0.16, 1.34]}
-                >
-            <lineBasicMaterial color={AFFILIATION[node.model]} transparent opacity={0.7} />
+          >
+            <lineBasicMaterial
+              color={AFFILIATION[node.model]}
+              transparent
+              opacity={0.7}
+            />
           </lineSegments>
         )}
       </group>
       {externalLabels && !hideLabels && (
         <lineSegments geometry={leaderGeometry}>
-          <lineBasicMaterial color={emphasized ? "#dfedf1" : color} transparent opacity={dimmed ? 0.22 : 0.5} />
+          <lineBasicMaterial
+            color={emphasized ? "#dfedf1" : color}
+            transparent
+            opacity={dimmed ? 0.22 : 0.5}
+          />
         </lineSegments>
       )}
       {!hideLabels && (
         <Html
           center={!externalLabels}
           calculatePosition={calculateLabelPosition}
-          position={externalLabels ? [side * (width / 2 + 0.82), labelYOffset, 0.65] : [0, height / 2 + (selected ? 0.45 : 0.29), 0.76]}
+          position={
+            externalLabels
+              ? [side * (width / 2 + 0.82), labelYOffset, 0.65]
+              : [0, height / 2 + (selected ? 0.45 : 0.29), 0.76]
+          }
           zIndexRange={selected ? [35, 30] : [20, 10]}
-          style={{ pointerEvents: "none", ...(externalLabels ? { transform: side < 0 ? "translate(-100%, -50%)" : "translate(0, -50%)" } : {}) }}
+          style={{
+            pointerEvents: "none",
+            ...(externalLabels
+              ? {
+                  transform:
+                    side < 0 ? "translate(-100%, -50%)" : "translate(0, -50%)",
+                }
+              : {}),
+          }}
         >
           <button
             ref={measureLabel}
@@ -507,11 +648,23 @@ function ArchitectureBlock({
               display: showLabel ? "block" : "none",
               pointerEvents: "auto",
               cursor: "pointer",
-              padding: externalLabels ? "3px 0" : narrow && view === "compare" ? "1px 3px" : "3px 6px",
+              padding: externalLabels
+                ? "3px 0"
+                : narrow && view === "compare"
+                  ? "1px 3px"
+                  : "3px 6px",
               margin: 0,
-              background: externalLabels ? "none" : selected ? "#1a3039" : "#0b141cdd",
+              background: externalLabels
+                ? "none"
+                : selected
+                  ? "#1a3039"
+                  : "#0b141cdd",
               color: emphasized ? "#f3fbff" : dimmed ? "#a3b2bc" : "#c4d5de",
-              border: externalLabels ? "none" : selected ? `1px solid ${AFFILIATION[node.model]}` : "1px solid transparent",
+              border: externalLabels
+                ? "none"
+                : selected
+                  ? `1px solid ${AFFILIATION[node.model]}`
+                  : "1px solid transparent",
               borderRadius: 4,
               fontFamily: "inherit",
               fontSize: labelFontSize,
@@ -563,30 +716,62 @@ function DirectedLink({
   const tokens = useRef<THREE.Group>(null);
   const elapsed = useRef(0);
   const point = useMemo(() => new THREE.Vector3(), []);
-  const highlighted = !muted && (selectedId === from.id || selectedId === to.id);
+  const highlighted =
+    !muted && (selectedId === from.id || selectedId === to.id);
   const dimmed = isPrefillReplay(from, phase);
-  const particleCount = THREE.MathUtils.clamp(2 + Math.floor(Math.log2(Math.max(1024, contextSize) / 1024) / 3), 2, 5);
+  const particleCount = THREE.MathUtils.clamp(
+    2 + Math.floor(Math.log2(Math.max(1024, contextSize) / 1024) / 3),
+    2,
+    5,
+  );
   const color = AFFILIATION[from.model];
-  const { curve, lineGeometry, arrowPosition, arrowQuaternion } = useMemo(() => {
-    const start = positionOf(from, exploded, spread);
-    const end = positionOf(to, exploded, spread);
-    start.y += blockHeight(from) / 2;
-    end.y -= blockHeight(to) / 2;
-    const lateral = Math.abs(end.x - start.x) > 0.5;
-    const dx = end.x - start.x;
-    const controlA = start.clone().add(new THREE.Vector3(lateral ? dx * 0.28 : 0, lateral ? 0.7 : (end.y - start.y) / 3, lateral ? -0.8 : 0));
-    const controlB = end.clone().add(new THREE.Vector3(lateral ? -dx * 0.28 : 0, lateral ? -0.7 : -(end.y - start.y) / 3, lateral ? -0.8 : 0));
-    const curve = new THREE.CubicBezierCurve3(start, controlA, controlB, end);
-    return {
-      curve,
-      lineGeometry: new THREE.BufferGeometry().setFromPoints(curve.getPoints(lateral ? 32 : 4)),
-      arrowPosition: curve.getPoint(0.85),
-      arrowQuaternion: new THREE.Quaternion().setFromUnitVectors(UP, curve.getTangent(0.85).normalize()),
-    };
-  }, [from, to, exploded, spread]);
+  const { curve, lineGeometry, arrowPosition, arrowQuaternion } =
+    useMemo(() => {
+      const start = positionOf(from, exploded, spread);
+      const end = positionOf(to, exploded, spread);
+      start.y += blockHeight(from) / 2;
+      end.y -= blockHeight(to) / 2;
+      const lateral = Math.abs(end.x - start.x) > 0.5;
+      const dx = end.x - start.x;
+      const controlA = start
+        .clone()
+        .add(
+          new THREE.Vector3(
+            lateral ? dx * 0.28 : 0,
+            lateral ? 0.7 : (end.y - start.y) / 3,
+            lateral ? -0.8 : 0,
+          ),
+        );
+      const controlB = end
+        .clone()
+        .add(
+          new THREE.Vector3(
+            lateral ? -dx * 0.28 : 0,
+            lateral ? -0.7 : -(end.y - start.y) / 3,
+            lateral ? -0.8 : 0,
+          ),
+        );
+      const curve = new THREE.CubicBezierCurve3(start, controlA, controlB, end);
+      return {
+        curve,
+        lineGeometry: new THREE.BufferGeometry().setFromPoints(
+          curve.getPoints(lateral ? 32 : 4),
+        ),
+        arrowPosition: curve.getPoint(0.85),
+        arrowQuaternion: new THREE.Quaternion().setFromUnitVectors(
+          UP,
+          curve.getTangent(0.85).normalize(),
+        ),
+      };
+    }, [from, to, exploded, spread]);
   useEffect(() => () => lineGeometry.dispose(), [lineGeometry]);
   const line = useMemo(() => {
-    const material = new THREE.LineBasicMaterial({ color, transparent: true, opacity: muted ? 0.055 : highlighted ? 0.76 : dimmed ? 0.16 : 0.36, depthWrite: false });
+    const material = new THREE.LineBasicMaterial({
+      color,
+      transparent: true,
+      opacity: muted ? 0.055 : highlighted ? 0.76 : dimmed ? 0.16 : 0.36,
+      depthWrite: false,
+    });
     const object = new THREE.Line(lineGeometry, material);
     if (muted) object.raycast = NO_RAYCAST;
     return object;
@@ -595,7 +780,8 @@ function DirectedLink({
 
   useFrame((_, delta) => {
     if (!tokens.current) return;
-    if (playing && !reducedMotion && !muted) elapsed.current += Math.min(delta, 0.1) * 0.24 * animationSpeed;
+    if (playing && !reducedMotion && !muted)
+      elapsed.current += Math.min(delta, 0.1) * 0.24 * animationSpeed;
     tokens.current.children.forEach((child, index) => {
       child.visible = index < particleCount;
       curve.getPoint((elapsed.current + index / particleCount) % 1, point);
@@ -612,19 +798,43 @@ function DirectedLink({
         geometry={geometry.arrow}
         position={arrowPosition}
         quaternion={arrowQuaternion}
-        >
-        <meshBasicMaterial color={color} transparent opacity={muted ? 0.06 : dimmed ? 0.3 : 0.64} depthWrite={!muted} />
+      >
+        <meshBasicMaterial
+          color={color}
+          transparent
+          opacity={muted ? 0.06 : dimmed ? 0.3 : 0.64}
+          depthWrite={!muted}
+        />
       </mesh>
       <group ref={tokens} visible={!muted}>
         {PARTICLE_BUDGET.map((index) => (
           <mesh key={index} geometry={geometry.sphere}>
-            <meshBasicMaterial color={color} transparent opacity={dimmed ? 0.38 : 0.9} />
+            <meshBasicMaterial
+              color={color}
+              transparent
+              opacity={dimmed ? 0.38 : 0.9}
+            />
           </mesh>
         ))}
       </group>
       {edge.label && highlighted && (
-        <Html center position={curve.getPoint(0.5)} zIndexRange={[28, 22]} style={{ pointerEvents: "none" }}>
-          <span style={{ display: "block", color, fontSize: 10, whiteSpace: "nowrap", background: "#0b141cee", padding: "3px 6px", borderRadius: 3 }}>
+        <Html
+          center
+          position={curve.getPoint(0.5)}
+          zIndexRange={[28, 22]}
+          style={{ pointerEvents: "none" }}
+        >
+          <span
+            style={{
+              display: "block",
+              color,
+              fontSize: 10,
+              whiteSpace: "nowrap",
+              background: "#0b141cee",
+              padding: "3px 6px",
+              borderRadius: 3,
+            }}
+          >
             {edge.label}
           </span>
         </Html>
@@ -644,18 +854,92 @@ interface LayerMotif {
 }
 
 const LAYER_MOTIFS: LayerMotif[] = [
-  { from: "t-self", to: "t-norm2", count: 6, description: "Encoder: self-attention, residual normalization, and feed-forward network, repeated 6 times", side: -1 },
-  { from: "t-masked", to: "t-dnorm3", count: 6, description: "Decoder: masked attention, cross-attention, feed-forward network, and residual normalization, repeated 6 times", side: 1 },
-  { from: "d-swa", to: "d-moe1", count: 2, description: "Encoder: local SWA attention and MoE, repeated 2 times", side: 1 },
-  { from: "d-full", to: "d-moe3", count: 3, description: "Encoder: Full attention and MoE, followed by 5 Reuse attention and MoE layers; the six-layer motif repeats 3 times", side: 1 },
-  { from: "d-reuse", to: "d-moe3", count: 5, description: "Each encoder Reuse attention and MoE pair repeats 5 times after a Full layer", side: -1, subgroup: true },
-  { from: "d-dec-full", to: "d-dec-moe2", count: 1, badge: "4L", description: "Decoder opening: one Full attention and MoE layer, followed by 3 Reuse attention and MoE layers, 4 layers in total", side: 1 },
-  { from: "d-dec-reuse1", to: "d-dec-moe2", count: 3, description: "Decoder opening: Reuse attention and MoE pair repeated 3 times after the first Full layer", side: -1, subgroup: true },
-  { from: "d-reindex", to: "d-dec-moe4", count: 4, description: "Decoder: Reindex attention and MoE, followed by 3 Reuse attention and MoE layers; this four-layer motif repeats 4 times", side: 1 },
-  { from: "d-dec-reuse2", to: "d-dec-moe4", count: 3, description: "Each decoder Reuse attention and MoE pair repeats 3 times after a Reindex layer", side: -1, subgroup: true },
+  {
+    from: "t-self",
+    to: "t-norm2",
+    count: 6,
+    description:
+      "Encoder: self-attention, residual normalization, and feed-forward network, repeated 6 times",
+    side: -1,
+  },
+  {
+    from: "t-masked",
+    to: "t-dnorm3",
+    count: 6,
+    description:
+      "Decoder: masked attention, cross-attention, feed-forward network, and residual normalization, repeated 6 times",
+    side: 1,
+  },
+  {
+    from: "d-swa",
+    to: "d-moe1",
+    count: 2,
+    description: "Encoder: local SWA attention and MoE, repeated 2 times",
+    side: 1,
+  },
+  {
+    from: "d-full",
+    to: "d-moe3",
+    count: 3,
+    description:
+      "Encoder: Full attention and MoE, followed by 5 Reuse attention and MoE layers; the six-layer motif repeats 3 times",
+    side: 1,
+  },
+  {
+    from: "d-reuse",
+    to: "d-moe3",
+    count: 5,
+    description:
+      "Each encoder Reuse attention and MoE pair repeats 5 times after a Full layer",
+    side: -1,
+    subgroup: true,
+  },
+  {
+    from: "d-dec-full",
+    to: "d-dec-moe2",
+    count: 1,
+    badge: "4L",
+    description:
+      "Decoder opening: one Full attention and MoE layer, followed by 3 Reuse attention and MoE layers, 4 layers in total",
+    side: 1,
+  },
+  {
+    from: "d-dec-reuse1",
+    to: "d-dec-moe2",
+    count: 3,
+    description:
+      "Decoder opening: Reuse attention and MoE pair repeated 3 times after the first Full layer",
+    side: -1,
+    subgroup: true,
+  },
+  {
+    from: "d-reindex",
+    to: "d-dec-moe4",
+    count: 4,
+    description:
+      "Decoder: Reindex attention and MoE, followed by 3 Reuse attention and MoE layers; this four-layer motif repeats 4 times",
+    side: 1,
+  },
+  {
+    from: "d-dec-reuse2",
+    to: "d-dec-moe4",
+    count: 3,
+    description:
+      "Each decoder Reuse attention and MoE pair repeats 3 times after a Reindex layer",
+    side: -1,
+    subgroup: true,
+  },
 ];
 
-function RepeatedLayers({ motif, from, to, geometry, exploded, spread, muted }: {
+function RepeatedLayers({
+  motif,
+  from,
+  to,
+  geometry,
+  exploded,
+  spread,
+  muted,
+}: {
   motif: LayerMotif;
   from: AtlasNode;
   to: AtlasNode;
@@ -675,44 +959,79 @@ function RepeatedLayers({ motif, from, to, geometry, exploded, spread, muted }: 
     const capX = bracketX - motif.side * 0.18;
     const half = height / 2;
     return new THREE.BufferGeometry().setFromPoints([
-      new THREE.Vector3(capX, -half, 0), new THREE.Vector3(bracketX, -half, 0),
-      new THREE.Vector3(bracketX, -half, 0), new THREE.Vector3(bracketX, half, 0),
-      new THREE.Vector3(bracketX, half, 0), new THREE.Vector3(capX, half, 0),
+      new THREE.Vector3(capX, -half, 0),
+      new THREE.Vector3(bracketX, -half, 0),
+      new THREE.Vector3(bracketX, -half, 0),
+      new THREE.Vector3(bracketX, half, 0),
+      new THREE.Vector3(bracketX, half, 0),
+      new THREE.Vector3(capX, half, 0),
     ]);
   }, [bracketX, height, motif.side]);
   useEffect(() => () => bracketGeometry.dispose(), [bracketGeometry]);
   return (
     <group position={[lower.x, centerY, -0.72]}>
-      {!motif.subgroup && Array.from({ length: motif.count }, (_, index) => (
-        <lineSegments
-          key={index}
-          geometry={geometry.frame}
-          position={[0, 0, -index * 0.23]}
-          scale={[width, height, 0.025]}
-          raycast={muted ? NO_RAYCAST : undefined}
-        >
-          <lineBasicMaterial color={AFFILIATION[from.model]} transparent opacity={(0.105 + index * 0.016) * (muted ? 0.18 : 1)} depthWrite={false} />
-        </lineSegments>
-      ))}
-      <lineSegments geometry={bracketGeometry} raycast={muted ? NO_RAYCAST : undefined}>
-        <lineBasicMaterial color={AFFILIATION[from.model]} transparent opacity={(motif.subgroup ? 0.22 : 0.38) * (muted ? 0.18 : 1)} depthWrite={false} />
+      {!motif.subgroup &&
+        Array.from({ length: motif.count }, (_, index) => (
+          <lineSegments
+            key={index}
+            geometry={geometry.frame}
+            position={[0, 0, -index * 0.23]}
+            scale={[width, height, 0.025]}
+            raycast={muted ? NO_RAYCAST : undefined}
+          >
+            <lineBasicMaterial
+              color={AFFILIATION[from.model]}
+              transparent
+              opacity={(0.105 + index * 0.016) * (muted ? 0.18 : 1)}
+              depthWrite={false}
+            />
+          </lineSegments>
+        ))}
+      <lineSegments
+        geometry={bracketGeometry}
+        raycast={muted ? NO_RAYCAST : undefined}
+      >
+        <lineBasicMaterial
+          color={AFFILIATION[from.model]}
+          transparent
+          opacity={(motif.subgroup ? 0.22 : 0.38) * (muted ? 0.18 : 1)}
+          depthWrite={false}
+        />
       </lineSegments>
-      {!muted && showBadge && <Html center position={[bracketX + motif.side * 0.07, motif.from === "t-masked" ? -0.27 : 0, 0.1]} zIndexRange={[8, 3]} style={{ pointerEvents: "none" }}>
-        <span
-          role="img"
-          aria-label={motif.description}
-          title={motif.description}
-          style={{
-            display: "block", padding: "3px 4px", borderRadius: 3,
-            background: "#0b141ced", color: from.model === "original" ? "#b6a184" : "#8eafa6",
-            border: "1px solid #2c424b", whiteSpace: "nowrap",
-            fontFamily: "inherit", fontSize: 10, lineHeight: 1.1, letterSpacing: "0.01em",
-            pointerEvents: "auto",
-          }}
+      {!muted && showBadge && (
+        <Html
+          center
+          position={[
+            bracketX + motif.side * 0.07,
+            motif.from === "t-masked" ? -0.27 : 0,
+            0.1,
+          ]}
+          zIndexRange={[8, 3]}
+          style={{ pointerEvents: "none" }}
         >
-          {motif.badge ?? `×${motif.count}`}
-        </span>
-      </Html>}
+          <span
+            role="img"
+            aria-label={motif.description}
+            title={motif.description}
+            style={{
+              display: "block",
+              padding: "3px 4px",
+              borderRadius: 3,
+              background: "#0b141ced",
+              color: from.model === "original" ? "#b6a184" : "#8eafa6",
+              border: "1px solid #2c424b",
+              whiteSpace: "nowrap",
+              fontFamily: "inherit",
+              fontSize: 10,
+              lineHeight: 1.1,
+              letterSpacing: "0.01em",
+              pointerEvents: "auto",
+            }}
+          >
+            {motif.badge ?? `×${motif.count}`}
+          </span>
+        </Html>
+      )}
     </group>
   );
 }
@@ -725,29 +1044,62 @@ function GroundGrid({ muted }: { muted: boolean }) {
     helper.material.depthWrite = false;
     return helper;
   }, []);
-  useEffect(() => { grid.material.opacity = muted ? 0.1 : 0.22; }, [grid, muted]);
-  useEffect(() => () => { grid.geometry.dispose(); grid.material.dispose(); }, [grid]);
+  useEffect(() => {
+    grid.material.opacity = muted ? 0.1 : 0.22;
+  }, [grid, muted]);
+  useEffect(
+    () => () => {
+      grid.geometry.dispose();
+      grid.material.dispose();
+    },
+    [grid],
+  );
   return <primitive object={grid} position={[0, -0.32, 0]} />;
 }
 
-function OverviewBackdrop({ muted, reducedMotion, children }: { muted: boolean; reducedMotion: boolean; children: ReactNode }) {
+function OverviewBackdrop({
+  muted,
+  reducedMotion,
+  children,
+}: {
+  muted: boolean;
+  reducedMotion: boolean;
+  children: ReactNode;
+}) {
   const group = useRef<THREE.Group>(null);
   const invalidate = useThree((state) => state.invalidate);
   useLayoutEffect(() => {
-    if (reducedMotion && group.current) group.current.position.z = muted ? -5 : 0;
+    if (reducedMotion && group.current)
+      group.current.position.z = muted ? -5 : 0;
     invalidate();
   }, [muted, reducedMotion, invalidate]);
   useFrame((_, delta) => {
     if (!group.current) return;
     const target = muted ? -5 : 0;
     if (Math.abs(group.current.position.z - target) < 0.001) return;
-    group.current.position.z = THREE.MathUtils.lerp(group.current.position.z, target, 1 - Math.exp(-Math.min(delta, 0.1) * 7));
+    group.current.position.z = THREE.MathUtils.lerp(
+      group.current.position.z,
+      target,
+      1 - Math.exp(-Math.min(delta, 0.1) * 7),
+    );
     invalidate();
   });
   return <group ref={group}>{children}</group>;
 }
 
-function InspectionBay({ node, bayX, geometry, exploded, spread, phase, playing, reducedMotion, speed, replayKey, contextSize }: {
+function InspectionBay({
+  node,
+  bayX,
+  geometry,
+  exploded,
+  spread,
+  phase,
+  playing,
+  reducedMotion,
+  speed,
+  replayKey,
+  contextSize,
+}: {
   node: AtlasNode;
   bayX: number;
   geometry: SceneGeometry;
@@ -763,7 +1115,10 @@ function InspectionBay({ node, bayX, geometry, exploded, spread, phase, playing,
   const group = useRef<THREE.Group>(null);
   const progress = useRef(0);
   const invalidate = useThree((state) => state.invalidate);
-  const origin = useMemo(() => positionOf(node, exploded, spread), [node, exploded, spread]);
+  const origin = useMemo(
+    () => positionOf(node, exploded, spread),
+    [node, exploded, spread],
+  );
   const destination = useMemo(() => new THREE.Vector3(bayX, 5, 3), [bayX]);
   const spec = useMemo(() => getMechanism(node), [node]);
   useLayoutEffect(() => {
@@ -777,7 +1132,10 @@ function InspectionBay({ node, bayX, geometry, exploded, spread, phase, playing,
   }, [origin, destination, reducedMotion, invalidate]);
   useFrame((_, delta) => {
     if (!group.current || progress.current >= 1) return;
-    progress.current = Math.min(1, progress.current + Math.min(delta, 0.08) / 0.8);
+    progress.current = Math.min(
+      1,
+      progress.current + Math.min(delta, 0.08) / 0.8,
+    );
     const eased = 1 - Math.pow(1 - progress.current, 3);
     group.current.position.lerpVectors(origin, destination, eased);
     group.current.scale.setScalar(0.16 + eased * 0.84);
@@ -786,11 +1144,29 @@ function InspectionBay({ node, bayX, geometry, exploded, spread, phase, playing,
   });
   return (
     <group ref={group}>
-      <mesh geometry={geometry.cube} position={[0, -3.56, 0.5]} scale={[7.9, 0.035, 1.8]}>
-        <meshBasicMaterial color={AFFILIATION[node.model]} transparent opacity={0.1} depthWrite={false} />
+      <mesh
+        geometry={geometry.cube}
+        position={[0, -3.56, 0.5]}
+        scale={[7.9, 0.035, 1.8]}
+      >
+        <meshBasicMaterial
+          color={AFFILIATION[node.model]}
+          transparent
+          opacity={0.1}
+          depthWrite={false}
+        />
       </mesh>
-      <lineSegments geometry={geometry.frame} position={[0, -3.56, 0.5]} scale={[7.9, 0.035, 1.8]}>
-        <lineBasicMaterial color={AFFILIATION[node.model]} transparent opacity={0.3} depthWrite={false} />
+      <lineSegments
+        geometry={geometry.frame}
+        position={[0, -3.56, 0.5]}
+        scale={[7.9, 0.035, 1.8]}
+      >
+        <lineBasicMaterial
+          color={AFFILIATION[node.model]}
+          transparent
+          opacity={0.3}
+          depthWrite={false}
+        />
       </lineSegments>
       <ModuleInternals
         node={node}
@@ -802,25 +1178,72 @@ function InspectionBay({ node, bayX, geometry, exploded, spread, phase, playing,
         replayKey={replayKey}
         contextSize={contextSize}
       />
-      <Html center position={[0, 4.37, 0.5]} zIndexRange={[42, 38]} style={{ pointerEvents: "none" }}>
-        <div style={{ textAlign: "center", whiteSpace: "nowrap", color: "#dbe8ed", fontFamily: "inherit" }}>
-          <span style={{ display: "block", marginBottom: 5, color: AFFILIATION[node.model], fontSize: 9, letterSpacing: "0.13em", textTransform: "uppercase" }}>
-            {node.model === "original" ? "Original Transformer" : "DeepSeek V4.1 Flash"}
+      <Html
+        center
+        position={[0, 4.37, 0.5]}
+        zIndexRange={[42, 38]}
+        style={{ pointerEvents: "none" }}
+      >
+        <div
+          style={{
+            textAlign: "center",
+            whiteSpace: "nowrap",
+            color: "#dbe8ed",
+            fontFamily: "inherit",
+          }}
+        >
+          <span
+            style={{
+              display: "block",
+              marginBottom: 5,
+              color: AFFILIATION[node.model],
+              fontSize: 9,
+              letterSpacing: "0.13em",
+              textTransform: "uppercase",
+            }}
+          >
+            {node.model === "original"
+              ? "Original Transformer"
+              : "DeepSeek V4.1 Flash"}
           </span>
-          <strong style={{ fontSize: 14, fontWeight: 500 }}>{node.shortTitle}</strong>
+          <strong style={{ fontSize: 14, fontWeight: 500 }}>
+            {node.shortTitle}
+          </strong>
         </div>
       </Html>
     </group>
   );
 }
 
-type CameraRigProps = Pick<AtlasSceneProps, "nodes" | "selectedId" | "view" | "exploded" | "resetKey" | "reducedMotion" | "interactionEnabled" | "zoomDelta"> & {
+type CameraRigProps = Pick<
+  AtlasSceneProps,
+  | "nodes"
+  | "selectedId"
+  | "view"
+  | "exploded"
+  | "resetKey"
+  | "reducedMotion"
+  | "interactionEnabled"
+  | "zoomDelta"
+> & {
   inspectionNodes: AtlasNode[];
   spread: number;
   externalLabels: boolean;
 };
 
-function CameraRig({ nodes, selectedId, view, exploded, resetKey, reducedMotion, interactionEnabled = true, zoomDelta = 0, inspectionNodes, spread, externalLabels }: CameraRigProps) {
+function CameraRig({
+  nodes,
+  selectedId,
+  view,
+  exploded,
+  resetKey,
+  reducedMotion,
+  interactionEnabled = true,
+  zoomDelta = 0,
+  inspectionNodes,
+  spread,
+  externalLabels,
+}: CameraRigProps) {
   const controls = useRef<ControlsHandle>(null);
   const { camera, size, gl, invalidate } = useThree();
   const desiredPosition = useRef(new THREE.Vector3());
@@ -838,7 +1261,11 @@ function CameraRig({ nodes, selectedId, view, exploded, resetKey, reducedMotion,
     const change = zoomDelta - previousZoomDelta.current;
     previousZoomDelta.current = zoomDelta;
     if (!change) return;
-    desiredZoom.current = THREE.MathUtils.clamp(camera.zoom * Math.pow(1.25, change), 8, 220);
+    desiredZoom.current = THREE.MathUtils.clamp(
+      camera.zoom * Math.pow(1.25, change),
+      8,
+      220,
+    );
     desiredPosition.current.copy(camera.position);
     if (controls.current) desiredTarget.current.copy(controls.current.target);
     if (reducedMotion) {
@@ -852,26 +1279,41 @@ function CameraRig({ nodes, selectedId, view, exploded, resetKey, reducedMotion,
   }, [zoomDelta, camera, reducedMotion, invalidate]);
 
   useEffect(() => {
-    const visible = nodes.filter((node) => view === "compare" || node.model === view);
+    const visible = nodes.filter(
+      (node) => view === "compare" || node.model === view,
+    );
     if (!visible.length) return;
     const inspecting = inspectionNodes.length > 0;
     const bounds = new THREE.Box3();
     if (inspecting) {
       const halfWidth = inspectionNodes.length > 1 ? 9.8 : 4.45;
-      bounds.set(new THREE.Vector3(-halfWidth, 1.02, 2.85), new THREE.Vector3(halfWidth, 9.55, 5.25));
+      bounds.set(
+        new THREE.Vector3(-halfWidth, 1.02, 2.85),
+        new THREE.Vector3(halfWidth, 9.55, 5.25),
+      );
     } else {
       visible.forEach((node) => {
         const center = positionOf(node, exploded, spread);
-        const half = new THREE.Vector3((node.width ?? 2.25) / 2 + (externalLabels ? 2.75 : 0.32), 0.69, 0.8);
+        const half = new THREE.Vector3(
+          (node.width ?? 2.25) / 2 + (externalLabels ? 2.75 : 0.32),
+          0.69,
+          0.8,
+        );
         bounds.expandByPoint(center.clone().sub(half));
         bounds.expandByPoint(center.clone().add(half));
       });
     }
     const center = bounds.getCenter(new THREE.Vector3());
     desiredTarget.current.copy(center);
-    desiredPosition.current.copy(center).add(inspecting ? INSPECTION_CAMERA_OFFSET : CAMERA_OFFSET);
+    desiredPosition.current
+      .copy(center)
+      .add(inspecting ? INSPECTION_CAMERA_OFFSET : CAMERA_OFFSET);
 
-    const orientation = new THREE.Matrix4().lookAt(desiredPosition.current, center, UP);
+    const orientation = new THREE.Matrix4().lookAt(
+      desiredPosition.current,
+      center,
+      UP,
+    );
     const right = new THREE.Vector3().setFromMatrixColumn(orientation, 0);
     const up = new THREE.Vector3().setFromMatrixColumn(orientation, 1);
     let minX = Infinity;
@@ -891,7 +1333,11 @@ function CameraRig({ nodes, selectedId, view, exploded, resetKey, reducedMotion,
         }
       }
     }
-    const fitZoom = Math.min((size.width - (size.width < 640 ? 24 : inspecting ? 70 : 40)) / (maxX - minX), (size.height - (inspecting ? 55 : 56)) / (maxY - minY));
+    const fitZoom = Math.min(
+      (size.width - (size.width < 640 ? 24 : inspecting ? 70 : 40)) /
+        (maxX - minX),
+      (size.height - (inspecting ? 55 : 56)) / (maxY - minY),
+    );
     desiredZoom.current = Math.max(8, fitZoom);
     transitioning.current = true;
     invalidate();
@@ -905,7 +1351,21 @@ function CameraRig({ nodes, selectedId, view, exploded, resetKey, reducedMotion,
       transitioning.current = false;
       initialized.current = true;
     }
-  }, [nodes, selectedId, view, exploded, resetKey, reducedMotion, camera, size.width, size.height, invalidate, inspectionNodes, spread, externalLabels]);
+  }, [
+    nodes,
+    selectedId,
+    view,
+    exploded,
+    resetKey,
+    reducedMotion,
+    camera,
+    size.width,
+    size.height,
+    invalidate,
+    inspectionNodes,
+    spread,
+    externalLabels,
+  ]);
 
   useFrame((_, delta) => {
     if (!transitioning.current || !controls.current) return;
@@ -916,7 +1376,10 @@ function CameraRig({ nodes, selectedId, view, exploded, resetKey, reducedMotion,
     camera.updateProjectionMatrix();
     controls.current.update();
     invalidate();
-    if (camera.position.distanceToSquared(desiredPosition.current) < 0.001 && Math.abs(camera.zoom - desiredZoom.current) < 0.03) {
+    if (
+      camera.position.distanceToSquared(desiredPosition.current) < 0.001 &&
+      Math.abs(camera.zoom - desiredZoom.current) < 0.03
+    ) {
       transitioning.current = false;
     }
   });
@@ -937,7 +1400,9 @@ function CameraRig({ nodes, selectedId, view, exploded, resetKey, reducedMotion,
       zoomSpeed={0.9}
       panSpeed={0.7}
       touches={{ ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN }}
-      onStart={() => { transitioning.current = false; }}
+      onStart={() => {
+        transitioning.current = false;
+      }}
     />
   );
 }
@@ -946,17 +1411,31 @@ function ArchitectureWorld(props: AtlasSceneProps) {
   const geometry = useSceneGeometry();
   const externalLabels = useThree((state) => state.size.width >= 900);
   const spread = externalLabels ? 3 : 0;
-  const visibleNodes = useMemo(() => props.nodes.filter((node) => props.view === "compare" || node.model === props.view), [props.nodes, props.view]);
-  const nodeMap = useMemo(() => new Map(visibleNodes.map((node) => [node.id, node])), [visibleNodes]);
+  const visibleNodes = useMemo(
+    () =>
+      props.nodes.filter(
+        (node) => props.view === "compare" || node.model === props.view,
+      ),
+    [props.nodes, props.view],
+  );
+  const nodeMap = useMemo(
+    () => new Map(visibleNodes.map((node) => [node.id, node])),
+    [visibleNodes],
+  );
   const inspectionNodes = useMemo(() => {
     const selected = props.nodes.find((node) => node.id === props.selectedId);
     if (!selected) return [];
     const counterpartId = getMechanism(selected).counterpart;
-    const counterpart = props.view === "compare" && props.compareInternals !== false && counterpartId
-      ? props.nodes.find((node) => node.id === counterpartId)
-      : undefined;
+    const counterpart =
+      props.view === "compare" &&
+      props.compareInternals !== false &&
+      counterpartId
+        ? props.nodes.find((node) => node.id === counterpartId)
+        : undefined;
     return counterpart && counterpart.id !== selected.id
-      ? [selected, counterpart].sort((a, b) => a.model === b.model ? 0 : a.model === "original" ? -1 : 1)
+      ? [selected, counterpart].sort((a, b) =>
+          a.model === b.model ? 0 : a.model === "original" ? -1 : 1,
+        )
       : [selected];
   }, [props.nodes, props.selectedId, props.view, props.compareInternals]);
   // Drei attaches HTML labels to the connected event target. Wait for that
@@ -969,8 +1448,16 @@ function ArchitectureWorld(props: AtlasSceneProps) {
       <color attach="background" args={["#0b141c"]} />
       <fog attach="fog" args={["#0b141c", 51, 85]} />
       <ambientLight intensity={1.1} color="#bed1df" />
-      <directionalLight position={[-12, 20, 14]} intensity={2.4} color="#dfebf1" />
-      <directionalLight position={[12, 10, -7]} intensity={1.8} color="#8ebcda" />
+      <directionalLight
+        position={[-12, 20, 14]}
+        intensity={2.4}
+        color="#dfebf1"
+      />
+      <directionalLight
+        position={[12, 10, -7]}
+        intensity={1.8}
+        color="#8ebcda"
+      />
       <GroundGrid muted={inspecting} />
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.34, 0]}>
         <planeGeometry args={[180, 180]} />
@@ -997,14 +1484,32 @@ function ArchitectureWorld(props: AtlasSceneProps) {
           const from = nodeMap.get(motif.from);
           const to = nodeMap.get(motif.to);
           return from && to ? (
-            <RepeatedLayers key={`${motif.from}-${motif.to}`} motif={motif} from={from} to={to} geometry={geometry} exploded={props.exploded} spread={spread} muted={inspecting} />
+            <RepeatedLayers
+              key={`${motif.from}-${motif.to}`}
+              motif={motif}
+              from={from}
+              to={to}
+              geometry={geometry}
+              exploded={props.exploded}
+              spread={spread}
+              muted={inspecting}
+            />
           ) : null;
         })}
         {(props.edges ?? []).map((edge, index) => {
           const from = nodeMap.get(edge.from);
           const to = nodeMap.get(edge.to);
           return from && to ? (
-            <DirectedLink key={`${edge.from}-${edge.to}-${index}`} {...props} edge={edge} from={from} to={to} geometry={geometry} spread={spread} muted={inspecting} />
+            <DirectedLink
+              key={`${edge.from}-${edge.to}-${index}`}
+              {...props}
+              edge={edge}
+              from={from}
+              to={to}
+              geometry={geometry}
+              spread={spread}
+              muted={inspecting}
+            />
           ) : null;
         })}
       </OverviewBackdrop>
@@ -1024,7 +1529,12 @@ function ArchitectureWorld(props: AtlasSceneProps) {
           contextSize={props.contextSize}
         />
       ))}
-      <CameraRig {...props} inspectionNodes={inspectionNodes} spread={spread} externalLabels={externalLabels} />
+      <CameraRig
+        {...props}
+        inspectionNodes={inspectionNodes}
+        spread={spread}
+        externalLabels={externalLabels}
+      />
     </>
   );
 }
@@ -1046,8 +1556,15 @@ export function AtlasScene(props: AtlasSceneProps) {
         frameloop={props.playing && !props.reducedMotion ? "always" : "demand"}
         camera={{ position: [4, 10, 40], zoom: 34, near: 0.1, far: 180 }}
         dpr={[1, 1.5]}
-        gl={{ antialias: true, alpha: false, powerPreference: "high-performance" }}
-        style={{ touchAction: props.interactionEnabled === false ? "pan-y" : "none", cursor: "grab" }}
+        gl={{
+          antialias: true,
+          alpha: false,
+          powerPreference: "high-performance",
+        }}
+        style={{
+          touchAction: props.interactionEnabled === false ? "pan-y" : "none",
+          cursor: "grab",
+        }}
         fallback={<GraphicsFallback />}
         onCreated={({ gl }) => {
           gl.toneMapping = THREE.ACESFilmicToneMapping;

@@ -3,11 +3,16 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node build.mjs",
-    "dev": "pnpm build && pnpm preview",
+    "build": "tsx build.ts",
+    "dev": "tsx dev.ts",
     "preview": "python3 -m http.server 4321 --bind 127.0.0.1 --directory dist",
     "typecheck": "tsc --noEmit",
-    "check": "pnpm typecheck && pnpm build && python3 check-links.py"
+    "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build",
+    "test": "tsx --test tests/*.test.ts",
+    "lint": "eslint \"**/*.{ts,tsx}\" --max-warnings 0",
+    "lint:fix": "pnpm lint --fix",
+    "format": "prettier --write \"**/*.{ts,tsx}\" eslint.config.mjs",
+    "format:check": "prettier --check \"**/*.{ts,tsx}\" eslint.config.mjs"
   },
   "dependencies": {
     "@fontsource-variable/noto-sans-sc": "5.3.1",
@@ -24,9 +29,18 @@
     "three": "0.177.0"
   },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "24.19.5",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "@types/three": "0.177.0",
-    "typescript": "5.9.3"
+    "chokidar": "6.0.1",
+    "eslint": "10.17.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "parse5": "8.1.1",
+    "prettier": "3.10.3",
+    "tsx": "4.23.16",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.76.0"
   }
 }

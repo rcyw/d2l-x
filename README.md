@@ -41,7 +41,7 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-打开 <http://127.0.0.1:4321/>。编辑章节 Markdown 后，在另一终端运行 `pnpm build`，再刷新页面。发布前运行 `pnpm check` 检查类型、构建、链接、图片和标题锚点。静态站点输出到 `site/dist/`。部分交互演示需要联网加载脚本。[GitHub Pages 部署流程](.github/workflows/pages.yml)
+打开 <http://127.0.0.1:4321/>。编辑章节 Markdown、演示或站点源码后，等待终端提示构建完成，再刷新页面。发布前运行 `pnpm check` 检查代码规则、格式和类型，并运行回归测试、构建及链接检查。详见[课程站开发说明](site/README.md)。静态站点输出到 `site/dist/`。部分交互演示需要联网加载脚本。[GitHub Pages 部署流程](.github/workflows/pages.yml)
 
 <details>
 <summary>数学绘图、实验环境与外部源码</summary>

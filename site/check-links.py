@@ -1,5 +1,6 @@
 """Check the built reading site as served under the GitHub Pages project path."""
 
+import argparse
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urljoin, urlsplit
@@ -22,7 +23,9 @@ class Page(HTMLParser):
                 self.links.append(attrs[attr])
 
 
-root = Path(__file__).parent / "dist"
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("directory", type=Path, nargs="?", default=Path(__file__).parent / "dist")
+root = parser.parse_args().directory
 base = "/d2l-x/"
 pages = {base + p.relative_to(root).as_posix(): Page(p) for p in root.rglob("*.html")}
 if base + "index.html" not in pages:
